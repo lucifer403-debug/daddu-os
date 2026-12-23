@@ -90,6 +90,6 @@ except Exception:
 }
 
 install_github_deb "localsend" "localsend/localsend" "linux-x86-64\.deb$"
-install_github_deb "rquickshare" "Martichou/rquickshare" "amd64\.deb$"
+install_github_deb "rquickshare" "Martichou/rquickshare" "main.*amd64\.deb$"
 
 echo "[Daddu OS] Optional package & firmware pass complete."
