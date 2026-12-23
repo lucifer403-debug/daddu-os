@@ -15,6 +15,7 @@
         <value type="int" value="2"/>
         <value type="int" value="3"/>
         <value type="int" value="4"/>
+        <value type="int" value="11"/>
         <value type="int" value="5"/>
         <value type="int" value="6"/>
         <value type="int" value="7"/>
@@ -69,5 +70,10 @@
       <property name="digital-format" type="string" value="%a %d %b  %H:%M"/>
     </property>
     <property name="plugin-10" type="string" value="docklike"/>
+    <property name="plugin-11" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="17000000011.desktop"/>
+      </property>
+    </property>
   </property>
 </channel>

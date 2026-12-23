@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Quick Share
+Comment=Toggle RQuickShare (receive files from Android Quick Share)
+Exec=/usr/local/bin/daddu-quickshare-toggle
+Icon=network-wireless-signal-excellent-symbolic
+Terminal=false
+Categories=Network;FileTransfer;
+StartupNotify=false

@@ -1,0 +1,27 @@
+#!/bin/bash
+# Quick toggle / launcher for RQuickShare (Android Quick Share) from the Daddu OS top bar.
+set -euo pipefail
+
+find_bin() {
+    for candidate in rquickshare r-quick-share rquickshare_main; do
+        if command -v "$candidate" >/dev/null 2>&1; then
+            echo "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+if BIN="$(find_bin)"; then
+    if pgrep -f "$BIN" >/dev/null 2>&1; then
+        pkill -f "$BIN" 2>/dev/null || true
+    else
+        nohup "$BIN" >/dev/null 2>&1 &
+    fi
+elif command -v localsend >/dev/null 2>&1; then
+    nohup localsend >/dev/null 2>&1 &
+elif command -v localsend_app >/dev/null 2>&1; then
+    nohup localsend_app >/dev/null 2>&1 &
+else
+    exec xfce4-terminal --title="Daddu OS — Install Quick Share" -e "bash -c 'echo \"RQuickShare is not installed yet.\"; daddu-tools install sharing; read -p \"Press Enter to close...\"'"
+fi
