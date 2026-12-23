@@ -46,5 +46,6 @@ echo "[Daddu OS] Launching privileged ISO build container (native ext4 at /var/t
 exec "$ENGINE" run --rm --privileged \
     --platform linux/amd64 \
     -e NEON_BUILD_DIR=/var/tmp/daddu-build \
+    -v daddu-lb-cache:/var/tmp/daddu-build/cache \
     -v "${REPO_ROOT}:/build" \
     "$IMAGE_TAG"

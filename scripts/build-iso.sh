@@ -78,6 +78,14 @@ if [ ! -e /usr/share/debootstrap/scripts/kali-rolling ]; then
     fi
 fi
 
+# Rosetta 2 compatibility: ensure /proc is mounted before debootstrap's `in_target /bin/true` check
+if [ -f /usr/share/debootstrap/scripts/debian-common ] && grep -q '^[[:space:]]*in_target /bin/true' /usr/share/debootstrap/scripts/debian-common; then
+    if ! grep -B2 'in_target /bin/true' /usr/share/debootstrap/scripts/debian-common | grep -q 'setup_proc'; then
+        echo "[Daddu OS] Patching debootstrap debian-common for chroot /proc (Rosetta 2 compatibility)..."
+        sed -i 's|^\([[:space:]]*\)in_target /bin/true|\1if ! doing_variant fakechroot; then setup_proc; fi\n\1in_target /bin/true|' /usr/share/debootstrap/scripts/debian-common
+    fi
+fi
+
 # Ensure Kali archive keyring exists locally
 KEYRING="/usr/share/keyrings/kali-archive-keyring.gpg"
 if [ ! -f "$KEYRING" ]; then
@@ -134,7 +142,7 @@ lb config \
     --updates false \
     --binary-images iso-hybrid \
     --bootloaders "grub-pc,grub-efi" \
-    --debian-installer false \
+    --debian-installer none \
     --iso-application "${DISTRO_NAME} ${DISTRO_VERSION}" \
     --iso-publisher "${DISTRO_NAME}" \
     --iso-volume "${ISO_VOLUME:-DADDU_OS}" \
