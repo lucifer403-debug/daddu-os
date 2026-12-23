@@ -1,0 +1,56 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[NeonOS] Applying NeonOS branding and executable permissions..."
+
+cat > /etc/os-release <<'EOF'
+PRETTY_NAME="NeonOS 1.0 (Cyber)"
+NAME="NeonOS"
+VERSION_ID="1.0"
+VERSION="1.0 (Cyber)"
+VERSION_CODENAME=cyber
+ID=neon-os
+ID_LIKE="kali debian"
+HOME_URL="https://www.kali.org/"
+SUPPORT_URL="https://www.kali.org/docs/"
+EOF
+
+cat > /etc/issue <<'EOF'
+NeonOS 1.0 (Cyber) \n \l
+EOF
+
+cat > /etc/issue.net <<'EOF'
+NeonOS 1.0 (Cyber)
+EOF
+
+# Ensure Qt5 theming uses qt5ct/Kvantum cleanly
+if [ -f /etc/environment ]; then
+    grep -q '^QT_QPA_PLATFORMTHEME=' /etc/environment || echo 'QT_QPA_PLATFORMTHEME=qt5ct' >> /etc/environment
+else
+    echo 'QT_QPA_PLATFORMTHEME=qt5ct' > /etc/environment
+fi
+
+# Ensure custom scripts are executable
+for bin in /usr/local/bin/neon-*; do
+    if [ -f "$bin" ]; then
+        chmod 0755 "$bin"
+    fi
+done
+
+# Configure Plymouth boot splash (prefer bgrt or spinner fallback)
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    for theme in bgrt spinner details text; do
+        if plymouth-set-default-theme --list 2>/dev/null | grep -qx "$theme"; then
+            plymouth-set-default-theme "$theme" || true
+            break
+        fi
+    done
+fi
+
+# Ensure XDG desktop symlink for default background
+if [ -f /usr/share/backgrounds/neon-os/cyber-neon.png ]; then
+    mkdir -p /usr/share/backgrounds
+    ln -sf /usr/share/backgrounds/neon-os/cyber-neon.png /usr/share/backgrounds/neon-default.png
+fi
+
+echo "[NeonOS] Branding complete."

@@ -1,0 +1,31 @@
+#!/bin/bash
+# Lightweight XFCE genmon widget: CPU temp · RAM usage · Active IP/VPN
+
+TEMP="N/A"
+if command -v sensors >/dev/null 2>&1; then
+    RAW_TEMP="$(sensors 2>/dev/null | awk '/Package id 0:|Core 0:|temp1:/ {for(i=1;i<=NF;i++) if($i ~ /^\+[0-9]+(\.[0-9]+)?°C/) {gsub(/[+°C]/,"",$i); printf "%.0f", $i; exit}}')"
+    [ -n "$RAW_TEMP" ] && TEMP="${RAW_TEMP}°C"
+fi
+if [ "$TEMP" = "N/A" ] && [ -r /sys/class/thermal/thermal_zone0/temp ]; then
+    MILLI="$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null || echo 0)"
+    if [ "$MILLI" -gt 1000 ] 2>/dev/null; then
+        TEMP="$((MILLI / 1000))°C"
+    fi
+fi
+
+RAM="$(awk '/MemTotal:/ {t=$2} /MemAvailable:/ {a=$2} END {if(t>0) printf "%.1fG", (t-a)/1048576; else print "N/A"}' /proc/meminfo 2>/dev/null)"
+
+VPN_IP="$(ip -4 -o addr show tun0 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -n1)"
+if [ -n "$VPN_IP" ]; then
+    NET_TEXT="<span foreground='#00FF88'>VPN ${VPN_IP}</span>"
+else
+    LAN_IP="$(ip -4 -o route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") {print $(i+1); exit}}')"
+    if [ -n "$LAN_IP" ]; then
+        NET_TEXT="<span foreground='#00F0FF'>${LAN_IP}</span>"
+    else
+        NET_TEXT="<span foreground='#8B949E'>offline</span>"
+    fi
+fi
+
+printf "<txt><span foreground='#8B949E'>CPU</span> %s  <span foreground='#8B949E'>RAM</span> %s  %s</txt>\n" "$TEMP" "$RAM" "$NET_TEXT"
+printf "<tool>NeonOS Telemetry — click NeonOS Studio to toggle Turbo Mode</tool>\n"

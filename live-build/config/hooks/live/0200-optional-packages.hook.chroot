@@ -1,0 +1,51 @@
+#!/bin/bash
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+
+echo "[NeonOS] Installing optional / volatile packages resiliently..."
+
+try_install() {
+    local pkg="$1"
+    if apt-cache show "$pkg" >/dev/null 2>&1; then
+        echo "[NeonOS]   + Installing optional package: $pkg"
+        if ! apt-get install -y --no-install-recommends "$pkg"; then
+            echo "[NeonOS]   ! Warning: failed to install $pkg (continuing build)"
+        fi
+    else
+        echo "[NeonOS]   - Skipping unavailable package: $pkg"
+    fi
+}
+
+# Preseed b43 installer license/fetch behavior safely
+echo "firmware-b43-installer firmware-b43-installer/install boolean true" | debconf-set-selections 2>/dev/null || true
+
+OPTIONAL_PACKAGES=(
+    firmware-b43-installer
+    fonts-inter
+    fastfetch
+    neofetch
+    starship
+    feroxbuster
+    wpscan
+    wfuzz
+    mitmproxy
+    kismet
+    medusa
+    impacket-scripts
+    python3-impacket
+    netexec
+    evil-winrm
+    responder
+    enum4linux-ng
+    theharvester
+    foremost
+    calamares
+    kali-themes-common
+)
+
+for pkg in "${OPTIONAL_PACKAGES[@]}"; do
+    try_install "$pkg"
+done
+
+echo "[NeonOS] Optional package pass complete."

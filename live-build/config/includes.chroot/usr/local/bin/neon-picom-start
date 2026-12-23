@@ -1,0 +1,34 @@
+#!/bin/bash
+set -euo pipefail
+
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
+CONF_FILE="${CONFIG_DIR}/picom/picom.conf"
+DISABLE_FLAG="${CONFIG_DIR}/neon-studio/picom-disabled"
+CMD_SWAP_FLAG="${CONFIG_DIR}/neon-studio/cmd-swap"
+
+# Apply saved MacBook Command <-> Ctrl preference on login if enabled
+if [ -f "$CMD_SWAP_FLAG" ] && [ "$(cat "$CMD_SWAP_FLAG" 2>/dev/null)" = "on" ]; then
+    setxkbmap -option ctrl:swap_lwin_lctl 2>/dev/null || true
+fi
+
+# Respect Neon Studio Turbo Mode
+if [ -f "$DISABLE_FLAG" ]; then
+    echo "[neon-picom-start] Turbo Mode active (picom disabled)."
+    exit 0
+fi
+
+command -v picom >/dev/null 2>&1 || exit 0
+pkill -x picom 2>/dev/null || true
+
+EXTRA_ARGS=()
+if [ -f "$CONF_FILE" ]; then
+    EXTRA_ARGS+=(--config "$CONF_FILE")
+fi
+
+# Try GLX first (smooth on Intel HD 3000), fall back to xrender if GLX fails
+if picom "${EXTRA_ARGS[@]}" --backend glx --daemon 2>/dev/null; then
+    exit 0
+fi
+
+echo "[neon-picom-start] GLX failed, falling back to xrender..."
+exec picom "${EXTRA_ARGS[@]}" --backend xrender --daemon

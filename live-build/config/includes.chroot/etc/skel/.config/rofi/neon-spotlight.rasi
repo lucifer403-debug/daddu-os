@@ -1,0 +1,91 @@
+/* NeonOS Spotlight — Rofi macOS + Cyber Neon theme */
+
+configuration {
+    modi: "drun,run,window";
+    show-icons: true;
+    icon-theme: "Papirus-Dark";
+    display-drun: "⌕";
+    display-run: "❯";
+    display-window: "⊞";
+    drun-display-format: "{name}";
+    font: "JetBrains Mono 11";
+}
+
+* {
+    bg: rgba(11, 14, 20, 0.90);
+    bg-alt: rgba(22, 28, 40, 0.85);
+    fg: #E6EDF3;
+    fg-muted: #8B949E;
+    accent: #00F0FF;
+    accent-alt: #BD00FF;
+    background-color: transparent;
+    text-color: @fg;
+}
+
+window {
+    width: 580px;
+    border: 2px;
+    border-color: @accent;
+    border-radius: 16px;
+    background-color: @bg;
+    padding: 14px;
+    location: center;
+    anchor: center;
+}
+
+mainbox {
+    spacing: 12px;
+    children: [ inputbar, listview ];
+}
+
+inputbar {
+    padding: 10px 14px;
+    border-radius: 10px;
+    background-color: @bg-alt;
+    children: [ prompt, entry ];
+    spacing: 10px;
+}
+
+prompt {
+    text-color: @accent;
+    font: "JetBrains Mono Bold 13";
+}
+
+entry {
+    placeholder: "Search apps, tools, or commands...";
+    placeholder-color: @fg-muted;
+}
+
+listview {
+    lines: 7;
+    columns: 1;
+    fixed-height: false;
+    scrollbar: false;
+    spacing: 6px;
+}
+
+element {
+    padding: 8px 12px;
+    border-radius: 10px;
+    spacing: 10px;
+}
+
+element normal.normal {
+    background-color: transparent;
+    text-color: @fg;
+}
+
+element selected.normal {
+    background-color: rgba(0, 240, 255, 0.16);
+    border: 1px;
+    border-color: @accent;
+    text-color: #FFFFFF;
+}
+
+element-icon {
+    size: 24px;
+}
+
+element-text {
+    vertical-align: 0.5;
+}

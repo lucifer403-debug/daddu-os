@@ -1,0 +1,49 @@
+# NeonOS Alacritty Terminal — Cyber Neon palette
+
+[window]
+opacity = 0.90
+padding = { x = 12, y = 10 }
+decorations = "full"
+dynamic_title = true
+
+[scrolling]
+history = 10000
+
+[font]
+size = 11.0
+
+[font.normal]
+family = "JetBrains Mono"
+style = "Regular"
+
+[font.bold]
+family = "JetBrains Mono"
+style = "Bold"
+
+[colors.primary]
+background = "#0B0E14"
+foreground = "#E6EDF3"
+
+[colors.cursor]
+text = "#0B0E14"
+cursor = "#00F0FF"
+
+[colors.normal]
+black   = "#161B22"
+red     = "#FF3366"
+green   = "#00FF88"
+yellow  = "#FFB800"
+blue    = "#4DA3FF"
+magenta = "#BD00FF"
+cyan    = "#00F0FF"
+white   = "#D0D7DE"
+
+[colors.bright]
+black   = "#484F58"
+red     = "#FF668C"
+green   = "#4DFFA6"
+yellow  = "#FFD24D"
+blue    = "#79C0FF"
+magenta = "#D266FF"
+cyan    = "#66F7FF"
+white   = "#FFFFFF"

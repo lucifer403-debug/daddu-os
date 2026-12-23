@@ -1,0 +1,61 @@
+/* NeonOS GTK3 Theme Overrides — Cyber Neon + Frosted macOS Top Bar */
+@define-color neon_accent #00F0FF;
+@define-color neon_accent_alt #BD00FF;
+@define-color neon_bg rgba(11, 14, 20, 0.84);
+@define-color neon_bg_solid #0E121A;
+@define-color neon_fg #E6EDF3;
+
+.xfce4-panel {
+    background-color: @neon_bg;
+    border-bottom: 1px solid rgba(0, 240, 255, 0.28);
+    color: @neon_fg;
+    font-family: "JetBrains Mono", "Noto Sans", sans-serif;
+    font-size: 9.5pt;
+}
+
+.xfce4-panel button {
+    border-radius: 6px;
+    padding: 0 6px;
+    margin: 2px 1px;
+    color: @neon_fg;
+    transition: background-color 140ms ease;
+}
+
+.xfce4-panel button:hover {
+    background-color: rgba(0, 240, 255, 0.16);
+}
+
+.xfce4-panel button:checked,
+.xfce4-panel button:active {
+    background-color: rgba(0, 240, 255, 0.24);
+    box-shadow: inset 0 -2px 0 @neon_accent;
+}
+
+#whiskermenu-button {
+    color: @neon_accent;
+    font-weight: 700;
+}
+
+menu,
+.menu,
+.context-menu {
+    background-color: @neon_bg_solid;
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    border-radius: 10px;
+    color: @neon_fg;
+    padding: 4px;
+}
+
+menu menuitem:hover,
+.menu menuitem:hover {
+    background-color: rgba(0, 240, 255, 0.20);
+    border-radius: 6px;
+}
+
+tooltip,
+tooltip.background {
+    background-color: rgba(11, 14, 20, 0.94);
+    border: 1px solid rgba(0, 240, 255, 0.40);
+    border-radius: 8px;
+    color: @neon_fg;
+}

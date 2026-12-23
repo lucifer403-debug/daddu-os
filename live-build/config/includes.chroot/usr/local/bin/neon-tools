@@ -1,0 +1,67 @@
+#!/bin/bash
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+NeonOS Tools — Optional Security Suite Installer
+
+Usage:
+  neon-tools list
+  neon-tools install <bundle>
+
+Bundles:
+  web-pro        Burp Suite / OWASP ZAP / feroxbuster / wpscan / mitmproxy
+  rev-eng        Ghidra / radare2 / gdb / binwalk / foremost
+  wireless-pro   kismet / wifite / hcxdumptool / hcxtools / bettercap / reaver
+  ad-pentest     netexec / evil-winrm / responder / enum4linux-ng / impacket
+  kali-top10     kali-tools-top10 metapackage
+EOF
+}
+
+bundle_packages() {
+    case "$1" in
+        web-pro)      echo "burpsuite zaproxy feroxbuster wpscan wfuzz mitmproxy" ;;
+        rev-eng)      echo "ghidra radare2 gdb binwalk foremost" ;;
+        wireless-pro) echo "kismet wifite hcxdumptool hcxtools bettercap reaver" ;;
+        ad-pentest)   echo "netexec evil-winrm responder enum4linux-ng impacket-scripts python3-impacket" ;;
+        kali-top10)   echo "kali-tools-top10" ;;
+        *)            return 1 ;;
+    esac
+}
+
+cmd="${1:-list}"
+case "$cmd" in
+    list)
+        usage
+        ;;
+    install)
+        bundle="${2:-}"
+        if [ -z "$bundle" ] || ! pkgs="$(bundle_packages "$bundle")"; then
+            echo "Error: unknown bundle '${bundle}'." >&2
+            usage >&2
+            exit 1
+        fi
+        if [ "$(id -u)" -ne 0 ]; then
+            echo "Elevating with sudo to install bundle '$bundle'..."
+            exec sudo "$0" install "$bundle"
+        fi
+        apt-get update
+        for pkg in $pkgs; do
+            if apt-cache show "$pkg" >/dev/null 2>&1; then
+                echo "[neon-tools] Installing $pkg..."
+                apt-get install -y "$pkg" || echo "[neon-tools] Warning: failed to install $pkg"
+            else
+                echo "[neon-tools] Skipping unavailable package: $pkg"
+            fi
+        done
+        echo "[neon-tools] Bundle '$bundle' finished."
+        ;;
+    -h|--help|help)
+        usage
+        ;;
+    *)
+        echo "Unknown command: $cmd" >&2
+        usage >&2
+        exit 1
+        ;;
+esac

@@ -1,0 +1,4 @@
+# NeonOS zRAM swap tuning (great for 2011 MacBook Pro & older hardware)
+ALGO=zstd
+PERCENT=25
+PRIORITY=100

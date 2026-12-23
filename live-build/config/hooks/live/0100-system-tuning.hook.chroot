@@ -1,0 +1,53 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[NeonOS] Applying system tuning and hardware services..."
+
+# Enable core services if unit files exist
+for svc in mbpfan tlp thermald zramswap NetworkManager lightdm; do
+    if systemctl list-unit-files "${svc}.service" >/dev/null 2>&1 || \
+       [ -f "/lib/systemd/system/${svc}.service" ] || \
+       [ -f "/etc/systemd/system/${svc}.service" ]; then
+        systemctl enable "${svc}" 2>/dev/null || true
+    fi
+done
+
+# Default shell -> zsh for newly created users (including live user)
+if [ -x /usr/bin/zsh ]; then
+    if [ -f /etc/adduser.conf ]; then
+        sed -i 's|^DSHELL=.*|DSHELL=/usr/bin/zsh|' /etc/adduser.conf
+    fi
+    if [ -f /etc/default/useradd ]; then
+        sed -i 's|^SHELL=.*|SHELL=/usr/bin/zsh|' /etc/default/useradd
+    fi
+fi
+
+# Allow non-root packet capture via wireshark group
+if getent group wireshark >/dev/null 2>&1 && [ -x /usr/bin/dumpcap ]; then
+    chgrp wireshark /usr/bin/dumpcap || true
+    chmod 750 /usr/bin/dumpcap || true
+    if command -v setcap >/dev/null 2>&1; then
+        setcap cap_net_raw,cap_net_admin=eip /usr/bin/dumpcap || true
+    fi
+fi
+
+# Pre-configure live user into useful groups on first boot
+mkdir -p /etc/live/config.conf.d
+cat > /etc/live/config.conf.d/10-neon-groups.conf <<'EOF'
+LIVE_USER_DEFAULT_GROUPS="audio cdrom dip floppy video plugdev netdev powerdev scanner bluetooth wireshark kaboxer sudo"
+LIVE_USER_FULLNAME="Neon User"
+EOF
+
+# Pre-unpack rockyou.txt wordlist if packaged compressed
+if [ -f /usr/share/wordlists/rockyou.txt.gz ] && [ ! -f /usr/share/wordlists/rockyou.txt ]; then
+    gzip -dk /usr/share/wordlists/rockyou.txt.gz || true
+fi
+
+# Ensure NetworkManager manages wifi cleanly
+mkdir -p /etc/NetworkManager/conf.d
+cat > /etc/NetworkManager/conf.d/10-neon-wifi.conf <<'EOF'
+[device]
+wifi.scan-rand-mac-address=yes
+EOF
+
+echo "[NeonOS] System tuning complete."

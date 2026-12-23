@@ -1,0 +1,588 @@
+#!/usr/bin/env python3
+"""NeonOS Studio — Cyber/macOS Appearance & Performance Switcher (GUI + CLI)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+PRESETS: dict[str, dict[str, Any]] = {
+    "cyber-neon": {
+        "label": "Cyber Neon",
+        "description": "Electric cyan & magenta aurora, frosted glass bar, rounded corners",
+        "accent": "#00F0FF",
+        "accent_alt": "#BD00FF",
+        "panel_bg": "rgba(11, 14, 20, 0.84)",
+        "panel_border": "rgba(0, 240, 255, 0.28)",
+        "menu_bg": "#0E121A",
+        "wallpaper": "/usr/share/backgrounds/neon-os/cyber-neon.png",
+        "picom_enabled": True,
+        "blur": False,
+        "corner_radius": 12,
+        "shadow": True,
+        "fading": True,
+        "inactive_opacity": 0.96,
+    },
+    "stealth-macos": {
+        "label": "Stealth macOS",
+        "description": "Clean midnight slate & titanium ice-blue glass, calm minimal look",
+        "accent": "#4DA3FF",
+        "accent_alt": "#79C0FF",
+        "panel_bg": "rgba(14, 17, 23, 0.86)",
+        "panel_border": "rgba(140, 175, 220, 0.24)",
+        "menu_bg": "#12161F",
+        "wallpaper": "/usr/share/backgrounds/neon-os/stealth-macos.png",
+        "picom_enabled": True,
+        "blur": False,
+        "corner_radius": 12,
+        "shadow": True,
+        "fading": True,
+        "inactive_opacity": 0.97,
+    },
+    "matrix-phosphor": {
+        "label": "Matrix Phosphor",
+        "description": "Carbon black & phosphor emerald terminal aesthetic",
+        "accent": "#00FF88",
+        "accent_alt": "#00B862",
+        "panel_bg": "rgba(7, 12, 9, 0.88)",
+        "panel_border": "rgba(0, 255, 136, 0.30)",
+        "menu_bg": "#0A120D",
+        "wallpaper": "/usr/share/backgrounds/neon-os/matrix-phosphor.png",
+        "picom_enabled": True,
+        "blur": False,
+        "corner_radius": 8,
+        "shadow": True,
+        "fading": True,
+        "inactive_opacity": 0.96,
+    },
+    "turbo": {
+        "label": "Turbo Performance",
+        "description": "Disables compositor effects for maximum speed & battery life",
+        "accent": "#00F0FF",
+        "accent_alt": "#4DA3FF",
+        "panel_bg": "#0B0E14",
+        "panel_border": "rgba(0, 240, 255, 0.22)",
+        "menu_bg": "#0B0E14",
+        "wallpaper": "/usr/share/backgrounds/neon-os/stealth-macos.png",
+        "picom_enabled": False,
+        "blur": False,
+        "corner_radius": 0,
+        "shadow": False,
+        "fading": False,
+        "inactive_opacity": 1.0,
+    },
+}
+
+DEFAULT_STATE: dict[str, Any] = {
+    "preset": "cyber-neon",
+    "picom_enabled": True,
+    "blur": False,
+    "cmd_swap": False,
+    "wallpaper": PRESETS["cyber-neon"]["wallpaper"],
+}
+
+
+def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
+    c = hex_color.lstrip("#")
+    return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
+
+
+def _state_path(config_dir: Path) -> Path:
+    return config_dir / "neon-studio" / "state.json"
+
+
+def load_state(config_dir: Path) -> dict[str, Any]:
+    path = _state_path(config_dir)
+    state = dict(DEFAULT_STATE)
+    if path.is_file():
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                state.update(loaded)
+        except (OSError, json.JSONDecodeError):
+            pass
+    return state
+
+
+def render_gtk_css(preset: dict[str, Any]) -> str:
+    r, g, b = _hex_to_rgb(preset["accent"])
+    return f"""/* NeonOS GTK3 Theme Overrides — managed by neon-studio ({preset["label"]}) */
+@define-color neon_accent {preset["accent"]};
+@define-color neon_accent_alt {preset["accent_alt"]};
+@define-color neon_bg {preset["panel_bg"]};
+@define-color neon_bg_solid {preset["menu_bg"]};
+@define-color neon_fg #E6EDF3;
+
+.xfce4-panel {{
+    background-color: @neon_bg;
+    border-bottom: 1px solid {preset["panel_border"]};
+    color: @neon_fg;
+    font-family: "JetBrains Mono", "Noto Sans", sans-serif;
+    font-size: 9.5pt;
+}}
+
+.xfce4-panel button {{
+    border-radius: 6px;
+    padding: 0 6px;
+    margin: 2px 1px;
+    color: @neon_fg;
+    transition: background-color 140ms ease;
+}}
+
+.xfce4-panel button:hover {{
+    background-color: rgba({r}, {g}, {b}, 0.16);
+}}
+
+.xfce4-panel button:checked,
+.xfce4-panel button:active {{
+    background-color: rgba({r}, {g}, {b}, 0.24);
+    box-shadow: inset 0 -2px 0 @neon_accent;
+}}
+
+#whiskermenu-button {{
+    color: @neon_accent;
+    font-weight: 700;
+}}
+
+menu,
+.menu,
+.context-menu {{
+    background-color: @neon_bg_solid;
+    border: 1px solid rgba({r}, {g}, {b}, 0.35);
+    border-radius: 10px;
+    color: @neon_fg;
+    padding: 4px;
+}}
+
+menu menuitem:hover,
+.menu menuitem:hover {{
+    background-color: rgba({r}, {g}, {b}, 0.20);
+    border-radius: 6px;
+}}
+
+tooltip,
+tooltip.background {{
+    background-color: rgba(11, 14, 20, 0.94);
+    border: 1px solid rgba({r}, {g}, {b}, 0.40);
+    border-radius: 8px;
+    color: @neon_fg;
+}}
+"""
+
+
+def render_picom_conf(preset: dict[str, Any], blur_enabled: bool) -> str:
+    shadow = "true" if preset["shadow"] else "false"
+    fading = "true" if preset["fading"] else "false"
+    blur = "true" if blur_enabled else "false"
+    return f"""# NeonOS Picom Configuration — managed by neon-studio ({preset["label"]})
+# Tuned for 2011 MacBook Pro (Intel HD 3000)
+
+backend = "glx";
+vsync = true;
+use-damage = true;
+detect-rounded-corners = true;
+detect-client-opacity = true;
+detect-transient = true;
+unredir-if-possible = true;
+
+corner-radius = {preset["corner_radius"]};
+rounded-corners-exclude = [
+  "window_type = 'dock'",
+  "window_type = 'desktop'",
+  "class_g = 'Xfce4-panel'",
+  "class_g = 'Plank'"
+];
+
+shadow = {shadow};
+shadow-radius = 14;
+shadow-opacity = 0.45;
+shadow-offset-x = -10;
+shadow-offset-y = -10;
+shadow-exclude = [
+  "name = 'Notification'",
+  "class_g = 'Conky'",
+  "class_g = 'Plank'",
+  "window_type = 'dock'",
+  "window_type = 'desktop'",
+  "_GTK_FRAME_EXTENTS@:c"
+];
+
+fading = {fading};
+fade-in-step = 0.04;
+fade-out-step = 0.05;
+fade-delta = 6;
+
+inactive-opacity = {preset["inactive_opacity"]};
+active-opacity = 1.0;
+frame-opacity = 0.95;
+
+blur-background = {blur};
+blur-method = "dual_kawase";
+blur-strength = 4;
+
+wintypes:
+{{
+  tooltip = {{ fade = true; shadow = {shadow}; opacity = 0.95; focus = true; full-shadow = false; }};
+  dock = {{ shadow = false; clip-shadow-above = true; }};
+  dnd = {{ shadow = false; }};
+  popup_menu = {{ opacity = 0.94; }};
+  dropdown_menu = {{ opacity = 0.94; }};
+}};
+"""
+
+
+def render_rofi_rasi(preset: dict[str, Any]) -> str:
+    r, g, b = _hex_to_rgb(preset["accent"])
+    return f"""/* NeonOS Spotlight — managed by neon-studio ({preset["label"]}) */
+
+configuration {{
+    modi: "drun,run,window";
+    show-icons: true;
+    icon-theme: "Papirus-Dark";
+    display-drun: "⌕";
+    display-run: "❯";
+    display-window: "⊞";
+    drun-display-format: "{{name}}";
+    font: "JetBrains Mono 11";
+}}
+
+* {{
+    bg: rgba(11, 14, 20, 0.90);
+    bg-alt: rgba(22, 28, 40, 0.85);
+    fg: #E6EDF3;
+    fg-muted: #8B949E;
+    accent: {preset["accent"]};
+    accent-alt: {preset["accent_alt"]};
+    background-color: transparent;
+    text-color: @fg;
+}}
+
+window {{
+    width: 580px;
+    border: 2px;
+    border-color: @accent;
+    border-radius: 16px;
+    background-color: @bg;
+    padding: 14px;
+    location: center;
+    anchor: center;
+}}
+
+mainbox {{
+    spacing: 12px;
+    children: [ inputbar, listview ];
+}}
+
+inputbar {{
+    padding: 10px 14px;
+    border-radius: 10px;
+    background-color: @bg-alt;
+    children: [ prompt, entry ];
+    spacing: 10px;
+}}
+
+prompt {{
+    text-color: @accent;
+    font: "JetBrains Mono Bold 13";
+}}
+
+entry {{
+    placeholder: "Search apps, tools, or commands...";
+    placeholder-color: @fg-muted;
+}}
+
+listview {{
+    lines: 7;
+    columns: 1;
+    fixed-height: false;
+    scrollbar: false;
+    spacing: 6px;
+}}
+
+element {{
+    padding: 8px 12px;
+    border-radius: 10px;
+    spacing: 10px;
+}}
+
+element normal.normal {{
+    background-color: transparent;
+    text-color: @fg;
+}}
+
+element selected.normal {{
+    background-color: rgba({r}, {g}, {b}, 0.16);
+    border: 1px;
+    border-color: @accent;
+    text-color: #FFFFFF;
+}}
+
+element-icon {{
+    size: 24px;
+}}
+
+element-text {{
+    vertical-align: 0.5;
+}}
+"""
+
+
+def write_configs(
+    config_dir: Path,
+    preset_name: str | None = None,
+    picom_override: bool | None = None,
+    blur_override: bool | None = None,
+    cmd_swap_override: bool | None = None,
+    wallpaper_override: str | None = None,
+) -> dict[str, Any]:
+    """Pure config writer (no GTK or desktop daemon calls). Returns new state."""
+    state = load_state(config_dir)
+
+    if preset_name is not None:
+        if preset_name not in PRESETS:
+            raise ValueError(f"Unknown preset '{preset_name}'. Choose from: {', '.join(PRESETS)}")
+        preset = PRESETS[preset_name]
+        state["preset"] = preset_name
+        state["picom_enabled"] = preset["picom_enabled"]
+        state["blur"] = preset["blur"]
+        state["wallpaper"] = preset["wallpaper"]
+    else:
+        preset = PRESETS.get(state["preset"], PRESETS["cyber-neon"])
+
+    if picom_override is not None:
+        state["picom_enabled"] = picom_override
+    if blur_override is not None:
+        state["blur"] = blur_override
+    if cmd_swap_override is not None:
+        state["cmd_swap"] = cmd_swap_override
+    if wallpaper_override is not None:
+        state["wallpaper"] = wallpaper_override
+
+    # Write files atomically enough for user config dir
+    files = {
+        config_dir / "gtk-3.0" / "gtk.css": render_gtk_css(preset),
+        config_dir / "picom" / "picom.conf": render_picom_conf(preset, bool(state["blur"])),
+        config_dir / "rofi" / "neon-spotlight.rasi": render_rofi_rasi(preset),
+        _state_path(config_dir): json.dumps(state, indent=2) + "\n",
+    }
+    for path, content in files.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    # Write turbo flag file used by neon-picom-start
+    flag_dir = config_dir / "neon-studio"
+    flag_dir.mkdir(parents=True, exist_ok=True)
+    turbo_flag = flag_dir / "picom-disabled"
+    if state["picom_enabled"]:
+        if turbo_flag.exists():
+            turbo_flag.unlink()
+    else:
+        turbo_flag.write_text("disabled\n", encoding="utf-8")
+
+    # Write XKB command-swap note/script config
+    xkb_conf = flag_dir / "cmd-swap"
+    xkb_conf.write_text("on\n" if state["cmd_swap"] else "off\n", encoding="utf-8")
+
+    return state
+
+
+def apply_live_effects(state: dict[str, Any], dry_run: bool = False) -> list[str]:
+    """Apply live desktop changes when running inside an active X11/XFCE session."""
+    actions: list[str] = []
+    if dry_run or not os.environ.get("DISPLAY"):
+        return actions
+
+    def run(cmd: list[str]) -> None:
+        actions.append(" ".join(cmd))
+        try:
+            subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
+
+    # Reload panel CSS smoothly
+    run(["xfce4-panel", "-r"])
+
+    # Update wallpaper via xfconf-query for common monitors
+    wallpaper = state.get("wallpaper", "")
+    if wallpaper and Path(wallpaper).is_file():
+        try:
+            out = subprocess.check_output(
+                ["xfconf-query", "-c", "xfce4-desktop", "-l"],
+                stderr=subprocess.DEVNULL,
+                text=True,
+            )
+            for prop in out.splitlines():
+                if prop.endswith("/last-image"):
+                    run(["xfconf-query", "-c", "xfce4-desktop", "-p", prop, "-s", wallpaper])
+        except (OSError, subprocess.CalledProcessError):
+            pass
+
+    # Toggle Picom
+    subprocess.run(["pkill", "-x", "picom"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if state.get("picom_enabled"):
+        run(["/usr/local/bin/neon-picom-start"])
+
+    # Toggle MacBook Command <-> Ctrl swap
+    if state.get("cmd_swap"):
+        run(["setxkbmap", "-option", "ctrl:swap_lwin_lctl"])
+    else:
+        run(["setxkbmap", "-option", ""])
+
+    return actions
+
+
+def _parse_bool_arg(val: str) -> bool:
+    v = val.lower()
+    if v in ("on", "true", "1", "yes"):
+        return True
+    if v in ("off", "false", "0", "no"):
+        return False
+    raise argparse.ArgumentTypeError("Expected 'on' or 'off'")
+
+
+def launch_gui(config_dir: Path) -> int:
+    import gi
+
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+
+    state = load_state(config_dir)
+
+    win = Gtk.Window(title="NeonOS Studio")
+    win.set_default_size(520, 440)
+    win.set_border_width(16)
+
+    vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    win.add(vbox)
+
+    header = Gtk.Label()
+    header.set_markup(
+        "<span size='x-large' weight='bold' foreground='#00F0FF'>NeonOS Studio</span>\n"
+        "<span size='small' foreground='#8B949E'>Cyber/macOS Appearance &amp; Performance Switcher</span>"
+    )
+    header.set_xalign(0.0)
+    vbox.pack_start(header, False, False, 0)
+
+    # Preset buttons
+    preset_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    vbox.pack_start(preset_box, False, False, 4)
+
+    status_label = Gtk.Label(label=f"Active preset: {PRESETS.get(state['preset'], PRESETS['cyber-neon'])['label']}")
+    status_label.set_xalign(0.0)
+
+    picom_switch = Gtk.Switch()
+    picom_switch.set_active(bool(state["picom_enabled"]))
+    blur_switch = Gtk.Switch()
+    blur_switch.set_active(bool(state["blur"]))
+    swap_switch = Gtk.Switch()
+    swap_switch.set_active(bool(state["cmd_swap"]))
+
+    def on_preset_clicked(_btn: Gtk.Button, key: str) -> None:
+        new_state = write_configs(config_dir, preset_name=key)
+        picom_switch.set_active(bool(new_state["picom_enabled"]))
+        blur_switch.set_active(bool(new_state["blur"]))
+        status_label.set_text(f"Active preset: {PRESETS[key]['label']}")
+        apply_live_effects(new_state)
+
+    for key, info in PRESETS.items():
+        btn = Gtk.Button(label=f"{info['label']}  —  {info['description']}")
+        btn.set_halign(Gtk.Align.FILL)
+        btn.connect("clicked", on_preset_clicked, key)
+        preset_box.pack_start(btn, False, False, 0)
+
+    grid = Gtk.Grid(column_spacing=12, row_spacing=8)
+    vbox.pack_start(grid, False, False, 6)
+
+    def add_toggle(row: int, label_text: str, widget: Gtk.Switch, field: str) -> None:
+        lbl = Gtk.Label(label=label_text)
+        lbl.set_xalign(0.0)
+        lbl.set_hexpand(True)
+        grid.attach(lbl, 0, row, 1, 1)
+        grid.attach(widget, 1, row, 1, 1)
+
+        def on_toggle(sw: Gtk.Switch, _pspec: Any) -> None:
+            active = sw.get_active()
+            kwargs = {f"{field}_override": active}
+            new_state = write_configs(config_dir, **kwargs)
+            apply_live_effects(new_state)
+
+        widget.connect("notify::active", on_toggle)
+
+    add_toggle(0, "Picom Compositor (rounded corners & shadows)", picom_switch, "picom")
+    add_toggle(1, "Dual-Kawase Blur (heavier on Intel HD 3000)", blur_switch, "blur")
+    add_toggle(2, "MacBook Keymap (swap Left Command ⌘ ↔ Ctrl)", swap_switch, "cmd_swap")
+
+    # Deep tweaking shortcuts
+    tools_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    vbox.pack_start(tools_row, False, False, 4)
+    for label, cmd in [
+        ("GTK & Icons", ["lxappearance"]),
+        ("Qt / Kvantum", ["qt5ct"]),
+        ("Panel & Desktop", ["xfce4-settings-manager"]),
+    ]:
+        b = Gtk.Button(label=label)
+        b.connect("clicked", lambda _w, c=cmd: subprocess.Popen(c))
+        tools_row.pack_start(b, True, True, 0)
+
+    vbox.pack_end(status_label, False, False, 0)
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="neon-studio", description="NeonOS Appearance & Performance Studio")
+    p.add_argument("--preset", choices=list(PRESETS.keys()), help="Apply a complete visual/performance preset")
+    p.add_argument("--picom", type=_parse_bool_arg, metavar="on|off", help="Enable or disable Picom compositor")
+    p.add_argument("--blur", type=_parse_bool_arg, metavar="on|off", help="Enable or disable Picom blur")
+    p.add_argument("--cmd-swap", dest="cmd_swap", type=_parse_bool_arg, metavar="on|off", help="Swap Left Command/Super and Ctrl")
+    p.add_argument("--wallpaper", help="Set custom wallpaper image path")
+    p.add_argument("--status", action="store_true", help="Print current NeonOS Studio state as JSON")
+    p.add_argument("--dry-run", action="store_true", help="Write configs without restarting live desktop daemons")
+    p.add_argument("--config-dir", type=Path, help="Override XDG config directory (default: ~/.config)")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    raw_args = argv if argv is not None else sys.argv[1:]
+    parser = build_parser()
+    args = parser.parse_args(raw_args)
+
+    config_dir = args.config_dir or Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    has_cli_action = any([
+        args.preset is not None,
+        args.picom is not None,
+        args.blur is not None,
+        args.cmd_swap is not None,
+        args.wallpaper is not None,
+        args.status,
+    ])
+
+    if not has_cli_action and os.environ.get("DISPLAY") and args.config_dir is None:
+        return launch_gui(config_dir)
+
+    if args.status and not any([args.preset, args.picom is not None, args.blur is not None, args.cmd_swap is not None, args.wallpaper]):
+        print(json.dumps(load_state(config_dir), indent=2))
+        return 0
+
+    state = write_configs(
+        config_dir=config_dir,
+        preset_name=args.preset,
+        picom_override=args.picom,
+        blur_override=args.blur,
+        cmd_swap_override=args.cmd_swap,
+        wallpaper_override=args.wallpaper,
+    )
+    apply_live_effects(state, dry_run=args.dry_run)
+    print(json.dumps(state, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

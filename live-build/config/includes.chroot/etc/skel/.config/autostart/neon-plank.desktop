@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NeonOS Plank Dock
+Comment=Floating glass macOS-style dock
+Exec=plank
+Hidden=false
+NoDisplay=false
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=XFCE;

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NeonOS Picom Compositor
+Comment=Intel HD 3000-tuned compositor with automatic xrender fallback
+Exec=/usr/local/bin/neon-picom-start
+Hidden=false
+NoDisplay=false
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=XFCE;

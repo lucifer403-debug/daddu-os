@@ -1,0 +1,16 @@
+# 2011 MacBook Pro & Legacy Laptop Hardware Support
+mbpfan
+tlp
+thermald
+intel-microcode
+firmware-linux-nonfree
+firmware-misc-nonfree
+firmware-iwlwifi
+firmware-atheros
+firmware-realtek
+b43-fwcutter
+xserver-xorg-input-libinput
+brightnessctl
+lm-sensors
+pciutils
+usbutils

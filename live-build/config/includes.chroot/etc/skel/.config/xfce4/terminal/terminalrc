@@ -1,0 +1,19 @@
+[Configuration]
+MiscAlwaysShowTabs=FALSE
+MiscBell=FALSE
+MiscConfirmClose=FALSE
+MiscCursorBlinks=TRUE
+MiscCursorShape=TERMINAL_CURSOR_SHAPE_IBEAM
+MiscDefaultGeometry=100x28
+MiscMenubarDefault=FALSE
+MiscMouseAutohide=TRUE
+MiscToolbarDefault=FALSE
+BackgroundMode=TERMINAL_BACKGROUND_TRANSPARENT
+BackgroundDarkness=0.90
+ColorBackground=#0B0E14
+ColorForeground=#E6EDF3
+ColorCursor=#00F0FF
+ColorPalette=#161B22;#FF3366;#00FF88;#FFB800;#4DA3FF;#BD00FF;#00F0FF;#D0D7DE;#484F58;#FF668C;#4DFFA6;#FFD24D;#79C0FF;#D266FF;#66F7FF;#FFFFFF
+FontName=JetBrains Mono 11
+ScrollingLines=10000
+TitleMode=TERMINAL_TITLE_REPLACE
