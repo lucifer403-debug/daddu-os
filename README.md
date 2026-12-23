@@ -1,99 +1,40 @@
-# NeonOS
+# Daddu OS
 
-**Custom Kali-Rolling Minimal Linux ISO** engineered to deliver all three goals at once on older hardware (tuned specifically for a **2011 MacBook Pro, 16 GB RAM, Intel HD 3000 / optional AMD dGPU**):
+**Custom Kali-Rolling Minimal Linux ISO** built for **smoothness, aesthetics, and security** on older hardware (tuned specifically for a **2011 MacBook Pro, 16 GB RAM, Intel HD 3000 / optional AMD dGPU**).
 
-1. **Smoothness & Speed** — Lightweight XFCE + `zRAM` (`zstd`, 25%), `zstd` SquashFS, tuned `mbpfan` / `tlp` / `thermald`, Intel HD 3000-tuned Picom (blur off by default), and a 1-click **Turbo Mode** that disables compositing entirely.
-2. **Cyber / Hacker Neon + Clean macOS Aesthetics** — Frosted obsidian top bar with live CPU temp / RAM / IP-VPN telemetry, floating `NeonGlass` **Plank dock**, left-aligned macOS neon traffic-light window buttons (`NeonMac` XFWM4 theme), centered **Rofi Spotlight** launcher (`Super+Space` / `Alt+Space`), **Zsh + Starship**, and 3 custom 1080p wallpapers.
-3. **Kali-Grade Security Toolkit** — Lean curated Kali core suite pre-installed (`nmap`, `wireshark`, `gobuster`, `ffuf`, `sqlmap`, `aircrack-ng`, `wifite`, `hcxdumptool`, `bettercap`, `john`, `hashcat`, `hydra`, `metasploit-framework`, `radare2`, `gdb`, `binwalk`, etc.), plus `neon-tools` to pull heavy suites on demand.
+## Highlights
+- **Eclipse Login Screen (`daddu-eclipse-greeter`)** — Obsidian black celestial eclipse with muted antique-gold rim light, subtle forest-green accents, `DADDU OS` top-left brand, tiny `VENI VIDI VICI` motto, 400 ms load dissolve (motion toggleable in Accessibility), real Linux PAM authentication with progress ring, restrained amber failure outline (no shake/sound), conditional fingerprint detection (only shown when hardware + `pam_fprintd` exist), session/language/accessibility & power panels, and seamless transition into the same `eclipse.png` desktop wallpaper.
+- **Smoothness & Speed** — Lightweight XFCE + `zRAM` (`zstd`, 25%), `zstd` SquashFS, tuned `mbpfan` / `tlp` / `thermald`, Intel HD 3000-tuned Picom (blur off by default), and a 1-click **Turbo Mode**.
+- **Easy Disk Partitioning & Installer** — `gparted`, `gnome-disk-utility`, Mac/Linux filesystem tools (`hfsprogs`, `dosfstools`, `e2fsprogs`, `ntfs-3g`, `exfatprogs`, `btrfs-progs`, `gdisk`, `efibootmgr`), and **Calamares (`Install Daddu OS`)** right on the live desktop.
+- **Full Wireless & MacBook Pro 2011 Drivers** — Broadcom BCM4331 `b43` firmware baked in offline (no conflicting `broadcom-sta-dkms`), plus `firmware-brcm80211`, `firmware-iwlwifi`, `firmware-atheros`, `firmware-realtek`, `firmware-mediatek`, `firmware-amd-graphics`, `iw`/`rfkill`/`wireless-regdb`, Bluetooth (`bluez`/`blueman`/`bluez-firmware`), and audio.
+- **Wireless File Sharing (AirDrop Alternatives)** — `avahi-daemon` (mDNS) + `kdeconnect` + resilient GitHub `.deb` install of **RQuickShare** (native Android Quick Share) and **LocalSend** (cross-platform iPhone/Mac/Android/Linux AirDrop equivalent).
+- **Curated Kali Core Security Toolkit** — `nmap`, `wireshark`, `gobuster`, `ffuf`, `sqlmap`, `aircrack-ng`, `wifite`, `hcxdumptool`, `bettercap`, `john`, `hashcat`, `hydra`, `metasploit-framework`, `radare2`, `gdb`, `binwalk`, `libimage-exiftool-perl`, etc., plus `daddu-tools` for heavy extras.
 
----
-
-## Quick Start: Build on Your 2011 MacBook Pro (Ubuntu)
-
-The fastest way to build the ISO is natively on your Ubuntu MacBook Pro (`x86_64`, no emulation overhead). Make sure you have **~20–25 GB free disk space**.
-
-```bash
-git clone <this-repo-or-copy-folder> neon-os
-cd neon-os
-sudo ./scripts/build-iso.sh
-```
-
-Output ISO and checksum appear in `dist/neon-os-1.0-amd64.iso` and `dist/neon-os-1.0-amd64.iso.sha256`.
-
-> `scripts/build-iso.sh` automatically handles Ubuntu-host `kali-rolling` compatibility (missing `debootstrap/scripts/kali-rolling` symlink and Kali archive keyring).
-
----
-
-## Alternative: Build on macOS (via OrbStack / Docker)
-
-Install [OrbStack](https://orbstack.dev/) (`brew install --cask orbstack`) or Docker Desktop, then run:
-
+## Build on macOS (Colima + Rosetta 2)
 ```bash
 ./scripts/build-docker.sh
 ```
+Output: `dist/daddu-os-1.0-amd64.iso` + `dist/daddu-os-1.0-amd64.iso.sha256` + `dist/build.log`.
 
----
+## Build Natively on Ubuntu / 2011 MacBook Pro
+```bash
+sudo ./scripts/build-iso.sh
+```
 
 ## Flash to USB & Boot on a 2011 MacBook Pro
-
 1. Plug in an **8 GB+** USB flash drive and run:
    ```bash
-   ./scripts/flash-usb.sh dist/neon-os-1.0-amd64.iso
+   ./scripts/flash-usb.sh dist/daddu-os-1.0-amd64.iso
    ```
-2. Power on the MacBook Pro while holding **Option (⌥ / Alt)**.
-3. Select **EFI Boot**.
-4. At the NeonOS GRUB menu:
-   - **NeonOS Live (Cyber Neon)** — default boot.
-   - **NeonOS Live (MacBook Pro 2011 Safe Graphics — Intel Only)** — use this if your 15"/17" 2011 MacBook Pro has a failing/hot AMD Radeon GPU (`radeon.modeset=0 i915.lvds_channel_mode=2`).
-   - **NeonOS Live (USB Persistence)** — boots with a persistent overlay if your USB has a `persistence` ext4 partition.
-   - **NeonOS Live (Safe Mode / nomodeset)** — emergency fallback.
+2. Hold **Option (⌥ / Alt)** at startup and pick **EFI Boot**.
+3. If your 15"/17" 2011 MacBook Pro has a failing/hot AMD Radeon GPU, pick **Daddu OS Live (MacBook Pro 2011 Safe Graphics — Intel Only)**.
 
-Default live user/hostname: `neon` (desktop auto-logins in Live mode; shell is `zsh`).
+## Built-in Commands
+- `daddu-studio` (or `neon-studio`) — Switch **Eclipse**, **Cyber Neon**, **Stealth macOS**, **Matrix Phosphor**, **Turbo**, blur, and **MacBook Command ↔ Ctrl** swap.
+- `daddu-tools` (or `neon-tools`) — Install optional bundles (`web-pro`, `rev-eng`, `wireless-pro`, `ad-pentest`, `sharing`, `kali-top10`).
+- `daddu-eclipse-greeter --preview` — Preview the Eclipse login screen safely in a window (preview password: `daddu`).
 
----
-
-## Built-in Tools
-
-### `neon-studio` — Appearance & Performance Switcher (GUI + CLI)
-Launch from the dock, menu, or `Super+Shift+A` — or script it from the terminal:
-
-```bash
-neon-studio --preset cyber-neon        # Electric cyan/magenta + rounded corners
-neon-studio --preset stealth-macos     # Calm midnight slate + ice blue
-neon-studio --preset matrix-phosphor   # Carbon black + phosphor emerald
-neon-studio --preset turbo             # Disables compositor for max speed/battery
-neon-studio --cmd-swap on              # Swap Left Command ⌘ ↔ Ctrl for Mac keyboards
-neon-studio --blur on                  # Enable dual-kawase blur (heavier on HD 3000)
-neon-studio --status                   # Show current settings as JSON
-```
-
-### `neon-tools` — Install Optional Heavy Security Suites
-
-```bash
-neon-tools list
-neon-tools install web-pro       # Burp Suite, OWASP ZAP, feroxbuster, wpscan, mitmproxy
-neon-tools install rev-eng       # Ghidra, radare2, gdb, binwalk, foremost
-neon-tools install wireless-pro  # kismet, wifite, hcxdumptool, hcxtools, bettercap, reaver
-neon-tools install ad-pentest    # netexec, evil-winrm, responder, enum4linux-ng, impacket
-neon-tools install kali-top10    # kali-tools-top10 metapackage
-```
-
-### Keyboard Shortcuts
-| Shortcut | Action |
-|---|---|
-| `Super+Space` / `Alt+Space` | Rofi Spotlight launcher |
-| `Super+Return` / `Ctrl+Alt+T` | Terminal (Alacritty / XFCE Terminal) |
-| `Super+Shift+A` | NeonOS Studio |
-| `Super+E` | File Manager (Thunar) |
-| `Super+L` | Lock Screen |
-
----
-
-## Validation (Runs on macOS or Linux)
-
+## Validate Locally
 ```bash
 ./scripts/validate.sh
 ```
-Checks bash syntax across all scripts and chroot hooks, Python syntax, executable bits, wallpapers, XFWM4 theme files, XFCE XML validity, and runs the `unittest` suite.
-
-> **Legal note:** Only use included security tools on networks and systems you own or have explicit written authorization to test.

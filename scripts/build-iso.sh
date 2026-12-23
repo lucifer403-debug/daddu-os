@@ -21,13 +21,27 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-echo "[NeonOS] Ensuring host build dependencies are installed..."
+# Always use native Linux filesystem for debootstrap/chroot when NEON_BUILD_DIR is set (avoids virtiofs errors)
+BUILD_DIR="${NEON_BUILD_DIR:-${REPO_ROOT}/build}"
+DIST_DIR="${REPO_ROOT}/dist"
+mkdir -p "$BUILD_DIR" "$DIST_DIR"
+
+save_log() {
+    if [ -f "${BUILD_DIR}/build.log" ]; then
+        cp -f "${BUILD_DIR}/build.log" "${DIST_DIR}/build.log" 2>/dev/null || true
+    fi
+}
+trap save_log EXIT
+
+echo "[Daddu OS] Ensuring host build dependencies are installed..."
 REQUIRED_DEPS=(
     live-build
     debootstrap
     squashfs-tools
+    zstd
     xorriso
     isolinux
+    syslinux
     syslinux-common
     grub-efi-amd64-bin
     grub-pc-bin
@@ -56,7 +70,7 @@ fi
 # Ensure debootstrap knows about kali-rolling on Ubuntu/Debian hosts
 if [ ! -e /usr/share/debootstrap/scripts/kali-rolling ]; then
     if [ -e /usr/share/debootstrap/scripts/sid ]; then
-        echo "[NeonOS] Linking /usr/share/debootstrap/scripts/kali-rolling -> sid"
+        echo "[Daddu OS] Linking /usr/share/debootstrap/scripts/kali-rolling -> sid"
         ln -sf /usr/share/debootstrap/scripts/sid /usr/share/debootstrap/scripts/kali-rolling
     else
         echo "Error: /usr/share/debootstrap/scripts/sid not found; cannot bootstrap kali-rolling." >&2
@@ -67,26 +81,22 @@ fi
 # Ensure Kali archive keyring exists locally
 KEYRING="/usr/share/keyrings/kali-archive-keyring.gpg"
 if [ ! -f "$KEYRING" ]; then
-    echo "[NeonOS] Fetching Kali archive keyring..."
+    echo "[Daddu OS] Fetching Kali archive keyring..."
     mkdir -p /usr/share/keyrings
     curl -fsSL https://archive.kali.org/archive-keyring.gpg -o "$KEYRING"
 fi
 
 # Generate wallpapers if missing
 WALL_DIR="${REPO_ROOT}/live-build/config/includes.chroot/usr/share/backgrounds/neon-os"
-if [ ! -f "${WALL_DIR}/cyber-neon.png" ] || \
+if [ ! -f "${WALL_DIR}/eclipse.png" ] || \
+   [ ! -f "${WALL_DIR}/cyber-neon.png" ] || \
    [ ! -f "${WALL_DIR}/stealth-macos.png" ] || \
    [ ! -f "${WALL_DIR}/matrix-phosphor.png" ]; then
-    echo "[NeonOS] Generating wallpapers..."
+    echo "[Daddu OS] Generating wallpapers..."
     python3 "${REPO_ROOT}/scripts/generate-wallpapers.py" "$WALL_DIR"
 fi
 
-# Prepare clean live-build workspace
-BUILD_DIR="${REPO_ROOT}/build"
-DIST_DIR="${REPO_ROOT}/dist"
-mkdir -p "$BUILD_DIR" "$DIST_DIR"
-
-echo "[NeonOS] Preparing clean live-build workspace at ${BUILD_DIR}..."
+echo "[Daddu OS] Preparing clean live-build workspace at ${BUILD_DIR}..."
 if [ -d "${BUILD_DIR}/.build" ] || [ -f "${BUILD_DIR}/config/binary" ]; then
     (cd "$BUILD_DIR" && lb clean --purge) || true
 fi
@@ -97,7 +107,10 @@ rsync -a "${REPO_ROOT}/live-build/config/" "${BUILD_DIR}/config/"
 
 # Ensure hooks and custom binaries stay executable after copy
 chmod 0755 "${BUILD_DIR}"/config/hooks/live/*.hook.chroot 2>/dev/null || true
+chmod 0755 "${BUILD_DIR}"/config/hooks/normal/*.hook.binary 2>/dev/null || true
 chmod 0755 "${BUILD_DIR}"/config/includes.chroot/usr/local/bin/neon-* 2>/dev/null || true
+chmod 0755 "${BUILD_DIR}"/config/includes.chroot/usr/local/bin/daddu-* 2>/dev/null || true
+chmod 0755 "${BUILD_DIR}"/config/includes.chroot/etc/skel/Desktop/*.desktop 2>/dev/null || true
 
 # Embed Kali archive keyring for chroot & binary stages
 mkdir -p "${BUILD_DIR}/config/archives"
@@ -106,7 +119,7 @@ cp -f "$KEYRING" "${BUILD_DIR}/config/archives/kali.key.binary"
 
 cd "$BUILD_DIR"
 
-echo "[NeonOS] Running lb config for ${DISTRO_NAME} ${DISTRO_VERSION} (${ISO_ARCH})..."
+echo "[Daddu OS] Running lb config for ${DISTRO_NAME} ${DISTRO_VERSION} (${ISO_ARCH})..."
 lb config \
     --mode debian \
     --distribution "${ISO_DISTRIBUTION}" \
@@ -120,34 +133,36 @@ lb config \
     --security false \
     --updates false \
     --binary-images iso-hybrid \
-    --bootloaders "grub-efi syslinux" \
+    --bootloaders "grub-pc,grub-efi" \
     --debian-installer false \
     --iso-application "${DISTRO_NAME} ${DISTRO_VERSION}" \
     --iso-publisher "${DISTRO_NAME}" \
-    --iso-volume "${DISTRO_NAME}" \
+    --iso-volume "${ISO_VOLUME:-DADDU_OS}" \
     --memtest none \
-    --compression "${SQUASHFS_COMP}" \
+    --chroot-squashfs-compression-type "${SQUASHFS_COMP}" \
+    --chroot-squashfs-compression-level 15 \
     --apt-indices false \
     --apt-recommends true \
     --debootstrap-options "--keyring=${KEYRING} --include=ca-certificates,gnupg" \
     --bootappend-live "boot=live components quiet splash hostname=${LIVE_HOSTNAME} username=${LIVE_USER}"
 
-echo "[NeonOS] Starting lb build (this can take 20-45 minutes depending on internet speed & CPU)..."
+echo "[Daddu OS] Starting lb build (this can take 20-45 minutes depending on internet speed & CPU)..."
 lb build 2>&1 | tee "${BUILD_DIR}/build.log"
 
 BUILT_ISO="$(ls -1 "${BUILD_DIR}"/*.hybrid.iso "${BUILD_DIR}"/*.iso 2>/dev/null | head -n1 || true)"
 if [ -z "$BUILT_ISO" ] || [ ! -f "$BUILT_ISO" ]; then
-    echo "Error: lb build finished without producing an ISO file. Check ${BUILD_DIR}/build.log" >&2
+    echo "Error: lb build finished without producing an ISO file. Check ${DIST_DIR}/build.log" >&2
     exit 1
 fi
 
 OUT_ISO="${DIST_DIR}/${ISO_FILENAME}"
 cp -f "$BUILT_ISO" "$OUT_ISO"
 (cd "$DIST_DIR" && sha256sum "${ISO_FILENAME}" > "${ISO_FILENAME}.sha256")
+save_log
 
 echo ""
 echo "================================================================"
-echo " [NeonOS] Build complete!"
+echo " [Daddu OS] Build complete!"
 echo " ISO:    ${OUT_ISO}"
 echo " SHA256: ${OUT_ISO}.sha256"
 echo " Size:   $(du -h "$OUT_ISO" | cut -f1)"

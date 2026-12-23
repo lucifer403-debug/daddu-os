@@ -3,17 +3,17 @@ set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
-echo "[NeonOS] Installing optional / volatile packages resiliently..."
+echo "[Daddu OS] Installing optional packages, Broadcom b43 Wi-Fi firmware, and AirDrop alternatives..."
 
 try_install() {
     local pkg="$1"
     if apt-cache show "$pkg" >/dev/null 2>&1; then
-        echo "[NeonOS]   + Installing optional package: $pkg"
+        echo "[Daddu OS]   + Installing optional package: $pkg"
         if ! apt-get install -y --no-install-recommends "$pkg"; then
-            echo "[NeonOS]   ! Warning: failed to install $pkg (continuing build)"
+            echo "[Daddu OS]   ! Warning: failed to install $pkg (continuing build)"
         fi
     else
-        echo "[NeonOS]   - Skipping unavailable package: $pkg"
+        echo "[Daddu OS]   - Skipping unavailable package: $pkg"
     fi
 }
 
@@ -22,7 +22,6 @@ echo "firmware-b43-installer firmware-b43-installer/install boolean true" | debc
 
 OPTIONAL_PACKAGES=(
     firmware-b43-installer
-    fonts-inter
     fastfetch
     neofetch
     starship
@@ -40,7 +39,6 @@ OPTIONAL_PACKAGES=(
     enum4linux-ng
     theharvester
     foremost
-    calamares
     kali-themes-common
 )
 
@@ -48,4 +46,50 @@ for pkg in "${OPTIONAL_PACKAGES[@]}"; do
     try_install "$pkg"
 done
 
-echo "[NeonOS] Optional package pass complete."
+# Verify Broadcom BCM4331 (2011 MacBook Pro) b43 firmware is actually baked in offline
+if [ -d /lib/firmware/b43 ]; then
+    FW_COUNT="$(find /lib/firmware/b43 -maxdepth 1 -name '*.fw' | wc -l | tr -d ' ')"
+    echo "[Daddu OS] Verified /lib/firmware/b43 contains ${FW_COUNT} firmware (.fw) files."
+else
+    echo "[Daddu OS] WARNING: /lib/firmware/b43 directory not found — Broadcom BCM4331 Wi-Fi may need firmware-b43-installer online."
+fi
+
+# Resiliently download & install latest RQuickShare (Android Quick Share) & LocalSend (AirDrop alternative)
+install_github_deb() {
+    local name="$1"
+    local repo="$2"
+    local pattern="$3"
+    echo "[Daddu OS] Fetching latest ${name} release from GitHub (${repo})..."
+    local url
+    url="$(curl -fsSL --max-time 25 "https://api.github.com/repos/${repo}/releases/latest" 2>/dev/null \
+        | python3 -c "
+import json, re, sys
+try:
+    data = json.load(sys.stdin)
+    pat = re.compile(sys.argv[1], re.I)
+    for a in data.get('assets', []):
+        n = a.get('name', '')
+        if pat.search(n):
+            print(a['browser_download_url'])
+            break
+except Exception:
+    pass
+" "$pattern" || true)"
+    if [ -z "$url" ]; then
+        echo "[Daddu OS]   - Skipping ${name} (no matching release asset or GitHub unreachable)"
+        return 0
+    fi
+    local tmp_deb="/tmp/${name}.deb"
+    if curl -fsSL --max-time 90 -L "$url" -o "$tmp_deb"; then
+        echo "[Daddu OS]   + Installing ${name} from $(basename "$url")"
+        apt-get install -y --no-install-recommends "$tmp_deb" || echo "[Daddu OS]   ! Warning: ${name} install failed (continuing)"
+        rm -f "$tmp_deb"
+    else
+        echo "[Daddu OS]   ! Warning: failed downloading ${name} (continuing)"
+    fi
+}
+
+install_github_deb "localsend" "localsend/localsend" "linux-x86-64\.deb$"
+install_github_deb "rquickshare" "Martichou/rquickshare" "amd64\.deb$"
+
+echo "[Daddu OS] Optional package & firmware pass complete."

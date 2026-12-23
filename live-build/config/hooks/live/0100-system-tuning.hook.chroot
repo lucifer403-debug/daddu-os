@@ -4,7 +4,7 @@ set -euo pipefail
 echo "[NeonOS] Applying system tuning and hardware services..."
 
 # Enable core services if unit files exist
-for svc in mbpfan tlp thermald zramswap NetworkManager lightdm; do
+for svc in mbpfan tlp thermald zramswap NetworkManager avahi-daemon bluetooth lightdm; do
     if systemctl list-unit-files "${svc}.service" >/dev/null 2>&1 || \
        [ -f "/lib/systemd/system/${svc}.service" ] || \
        [ -f "/etc/systemd/system/${svc}.service" ]; then
@@ -35,7 +35,7 @@ fi
 mkdir -p /etc/live/config.conf.d
 cat > /etc/live/config.conf.d/10-neon-groups.conf <<'EOF'
 LIVE_USER_DEFAULT_GROUPS="audio cdrom dip floppy video plugdev netdev powerdev scanner bluetooth wireshark kaboxer sudo"
-LIVE_USER_FULLNAME="Neon User"
+LIVE_USER_FULLNAME="Daddu"
 EOF
 
 # Pre-unpack rockyou.txt wordlist if packaged compressed

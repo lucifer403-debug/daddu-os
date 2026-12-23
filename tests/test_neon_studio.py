@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for NeonOS Studio, wallpaper generator, and XFCE XML configs."""
+"""Unit tests for Daddu OS Studio, Eclipse greeter, wallpapers, and XFCE XML configs."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CHROOT = REPO_ROOT / "live-build" / "config" / "includes.chroot"
 NEON_STUDIO_PATH = CHROOT / "usr" / "local" / "bin" / "neon-studio"
+ECLIPSE_GREETER_PATH = CHROOT / "usr" / "local" / "bin" / "daddu-eclipse-greeter"
 WALLPAPER_GEN_PATH = REPO_ROOT / "scripts" / "generate-wallpapers.py"
 WALLPAPER_DIR = CHROOT / "usr" / "share" / "backgrounds" / "neon-os"
 
@@ -29,6 +30,7 @@ def _load_module(name: str, path: Path):
 
 
 neon_studio = _load_module("neon_studio", NEON_STUDIO_PATH)
+eclipse_greeter = _load_module("daddu_eclipse_greeter", ECLIPSE_GREETER_PATH)
 wallpapers = _load_module("generate_wallpapers", WALLPAPER_GEN_PATH)
 
 
@@ -44,6 +46,7 @@ class TestNeonStudio(unittest.TestCase):
     def test_all_presets_write_valid_configs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Path(tmp)
+            self.assertIn("eclipse", neon_studio.PRESETS)
             for preset_name, preset in neon_studio.PRESETS.items():
                 state = neon_studio.write_configs(cfg, preset_name=preset_name)
                 self.assertEqual(state["preset"], preset_name)
@@ -69,7 +72,7 @@ class TestNeonStudio(unittest.TestCase):
     def test_toggles_update_state_and_configs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Path(tmp)
-            neon_studio.write_configs(cfg, preset_name="cyber-neon")
+            neon_studio.write_configs(cfg, preset_name="eclipse")
 
             state = neon_studio.write_configs(
                 cfg,
@@ -111,18 +114,65 @@ class TestNeonStudio(unittest.TestCase):
             self.assertTrue(state["cmd_swap"])
 
 
+class TestEclipseGreeter(unittest.TestCase):
+    def test_brand_and_motto(self) -> None:
+        self.assertIn("D A D D U", eclipse_greeter.BRAND_TEXT)
+        self.assertNotIn("ECLIPSE", eclipse_greeter.BRAND_TEXT.upper())
+        self.assertIn("VENI", eclipse_greeter.MOTTO_TEXT.replace(" ", ""))
+        self.assertIn("VICI", eclipse_greeter.MOTTO_TEXT.replace(" ", ""))
+
+    def test_state_machine_and_motion_toggle(self) -> None:
+        st = eclipse_greeter.GreeterState(initial_user="daddu", reduce_motion=False)
+        self.assertEqual(st.fade_in_ms, 400)
+        st.start_auth()
+        self.assertEqual(st.auth_state, "authenticating")
+        self.assertEqual(st.border_color_hex(), "#C8A15A")
+
+        st.auth_failed()
+        self.assertEqual(st.auth_state, "failure")
+        self.assertTrue(st.clear_password_pending)
+        self.assertEqual(st.border_color_hex(), "#D48A3B")
+        self.assertIn("Incorrect password", st.error_message)
+
+        st.reset_input_feedback()
+        self.assertEqual(st.auth_state, "idle")
+        self.assertEqual(st.error_message, "")
+
+        st.auth_succeeded()
+        self.assertEqual(st.auth_state, "success")
+
+        st.set_reduce_motion(True)
+        self.assertEqual(st.fade_in_ms, 0)
+        self.assertEqual(st.controls_opacity, 1.0)
+        self.assertEqual(st.eclipse_scale, 1.0)
+
+    def test_fingerprint_gating_without_pam(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pam = Path(tmp) / "lightdm"
+            pam.write_text("# pam_fprintd.so commented out\nauth required pam_unix.so\n", encoding="utf-8")
+            self.assertFalse(eclipse_greeter.detect_fingerprint_support(pam_paths=(pam,), run_probe=False))
+
+    def test_css_generation(self) -> None:
+        st = eclipse_greeter.GreeterState()
+        css = eclipse_greeter.build_css(st)
+        self.assertIn("#C8A15A", css)
+        self.assertIn("#D48A3B", css)
+        self.assertIn(".eclipse-password", css)
+        self.assertIn(".eclipse-motto", css)
+
+
 class TestWallpapers(unittest.TestCase):
     def test_generator_produces_valid_pngs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             created = wallpapers.generate_all(Path(tmp), width=320, height=180)
-            self.assertEqual(len(created), 3)
+            self.assertEqual(len(created), 4)
             for path in created:
                 self.assertTrue(path.is_file())
                 self.assertGreater(path.stat().st_size, 500)
                 self.assertEqual(_read_png_dimensions(path), (320, 180))
 
     def test_repo_wallpapers_exist_at_1080p(self) -> None:
-        for name in ("cyber-neon.png", "stealth-macos.png", "matrix-phosphor.png"):
+        for name in ("eclipse.png", "cyber-neon.png", "stealth-macos.png", "matrix-phosphor.png"):
             path = WALLPAPER_DIR / name
             self.assertTrue(path.is_file(), f"Missing wallpaper {path}")
             self.assertEqual(_read_png_dimensions(path), (1920, 1080))
@@ -141,6 +191,11 @@ class TestXfceXmlAndAssets(unittest.TestCase):
         self.assertTrue((CHROOT / "usr/share/plank/themes/NeonGlass/dock.theme").is_file())
         self.assertTrue((CHROOT / "usr/share/themes/NeonMac/xfwm4/themerc").is_file())
         self.assertTrue((CHROOT / "usr/share/applications/neon-studio.desktop").is_file())
+        self.assertTrue((CHROOT / "usr/share/applications/install-daddu-os.desktop").is_file())
+        self.assertTrue((CHROOT / "etc/skel/Desktop/gparted.desktop").is_file())
+        self.assertTrue((CHROOT / "etc/skel/Desktop/install-daddu-os.desktop").is_file())
+        self.assertTrue((CHROOT / "usr/share/xgreeters/daddu-eclipse.desktop").is_file())
+        self.assertTrue((CHROOT / "etc/lightdm/lightdm.conf.d/50-daddu-eclipse.conf").is_file())
 
 
 if __name__ == "__main__":

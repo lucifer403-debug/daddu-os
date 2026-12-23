@@ -16,11 +16,12 @@ if [ -z "$ENGINE" ]; then
     cat >&2 <<'EOF'
 Error: No container engine found (docker, orb, or podman).
 
-Install OrbStack (recommended on Apple Silicon Macs):
-  brew install --cask orbstack
+Install Colima + Docker:
+  brew install colima docker
+  colima start --vm-type vz --vz-rosetta --cpu 4 --memory 6 --disk 45
 
-Or Docker Desktop:
-  brew install --cask docker
+Or OrbStack:
+  brew install --cask orbstack
 
 Tip: You can also build natively on your 2011 MacBook Pro (Ubuntu) with:
   sudo ./scripts/build-iso.sh
@@ -28,22 +29,22 @@ EOF
     exit 1
 fi
 
-if [ "$ENGINE" = "orb" ]; then
-    # OrbStack provides docker CLI once running
-    if command -v docker >/dev/null 2>&1; then
-        ENGINE="docker"
-    fi
+if [ "$ENGINE" = "orb" ] && command -v docker >/dev/null 2>&1; then
+    ENGINE="docker"
 fi
 
-IMAGE_TAG="neon-os-builder:latest"
+IMAGE_TAG="daddu-os-builder:latest"
 
-echo "[NeonOS] Building builder image (${IMAGE_TAG}) with ${ENGINE} for linux/amd64..."
-"$ENGINE" build --platform linux/amd64 -t "$IMAGE_TAG" "$REPO_ROOT"
+echo "[Daddu OS] Ensuring builder image (${IMAGE_TAG}) exists for linux/amd64..."
+if ! "$ENGINE" image inspect "$IMAGE_TAG" >/dev/null 2>&1; then
+    "$ENGINE" build --platform linux/amd64 -t "$IMAGE_TAG" "$REPO_ROOT"
+fi
 
 mkdir -p "${REPO_ROOT}/dist"
 
-echo "[NeonOS] Launching privileged ISO build container..."
+echo "[Daddu OS] Launching privileged ISO build container (native ext4 at /var/tmp/daddu-build)..."
 exec "$ENGINE" run --rm --privileged \
     --platform linux/amd64 \
+    -e NEON_BUILD_DIR=/var/tmp/daddu-build \
     -v "${REPO_ROOT}:/build" \
     "$IMAGE_TAG"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NeonOS Studio — Cyber/macOS Appearance & Performance Switcher (GUI + CLI)."""
+"""Daddu OS Studio — Cyber/macOS Appearance & Performance Switcher (GUI + CLI)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,22 @@ from pathlib import Path
 from typing import Any
 
 PRESETS: dict[str, dict[str, Any]] = {
+    "eclipse": {
+        "label": "Eclipse",
+        "description": "Obsidian black, muted antique-gold light, subtle forest-green accents",
+        "accent": "#C8A15A",
+        "accent_alt": "#2F5E45",
+        "panel_bg": "rgba(6, 9, 7, 0.86)",
+        "panel_border": "rgba(200, 161, 90, 0.28)",
+        "menu_bg": "#0B0E0C",
+        "wallpaper": "/usr/share/backgrounds/neon-os/eclipse.png",
+        "picom_enabled": True,
+        "blur": False,
+        "corner_radius": 12,
+        "shadow": True,
+        "fading": True,
+        "inactive_opacity": 0.97,
+    },
     "cyber-neon": {
         "label": "Cyber Neon",
         "description": "Electric cyan & magenta aurora, frosted glass bar, rounded corners",
@@ -79,11 +95,11 @@ PRESETS: dict[str, dict[str, Any]] = {
 }
 
 DEFAULT_STATE: dict[str, Any] = {
-    "preset": "cyber-neon",
+    "preset": "eclipse",
     "picom_enabled": True,
     "blur": False,
     "cmd_swap": False,
-    "wallpaper": PRESETS["cyber-neon"]["wallpaper"],
+    "wallpaper": PRESETS["eclipse"]["wallpaper"],
 }
 
 
@@ -453,7 +469,7 @@ def launch_gui(config_dir: Path) -> int:
 
     state = load_state(config_dir)
 
-    win = Gtk.Window(title="NeonOS Studio")
+    win = Gtk.Window(title="Daddu OS Studio")
     win.set_default_size(520, 440)
     win.set_border_width(16)
 
@@ -462,7 +478,7 @@ def launch_gui(config_dir: Path) -> int:
 
     header = Gtk.Label()
     header.set_markup(
-        "<span size='x-large' weight='bold' foreground='#00F0FF'>NeonOS Studio</span>\n"
+        "<span size='x-large' weight='bold' foreground='#00F0FF'>Daddu OS Studio</span>\n"
         "<span size='small' foreground='#8B949E'>Cyber/macOS Appearance &amp; Performance Switcher</span>"
     )
     header.set_xalign(0.0)
@@ -537,7 +553,7 @@ def launch_gui(config_dir: Path) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="neon-studio", description="NeonOS Appearance & Performance Studio")
+    p = argparse.ArgumentParser(prog="daddu-studio", description="Daddu OS Appearance & Performance Studio")
     p.add_argument("--preset", choices=list(PRESETS.keys()), help="Apply a complete visual/performance preset")
     p.add_argument("--picom", type=_parse_bool_arg, metavar="on|off", help="Enable or disable Picom compositor")
     p.add_argument("--blur", type=_parse_bool_arg, metavar="on|off", help="Enable or disable Picom blur")

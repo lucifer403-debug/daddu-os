@@ -1,11 +1,12 @@
-# Guaranteed Kali-Rolling Live Base Packages
+# Guaranteed Kali-Rolling Live Base Packages + Disk Partitioner + Installer + Sharing
+linux-image-amd64
 live-boot
 live-config
 live-config-systemd
 systemd-sysv
 sudo
 network-manager
-network-manager-gnome
+network-manager-applet
 wpasupplicant
 openssh-client
 ca-certificates
@@ -25,5 +26,24 @@ gvfs
 gvfs-backends
 xdg-user-dirs
 dbus-x11
-policykit-1-gnome
+mate-polkit
 firefox-esr
+# Easy GUI disk partitioner & filesystem tools
+gparted
+gnome-disk-utility
+dosfstools
+e2fsprogs
+ntfs-3g
+exfatprogs
+btrfs-progs
+parted
+gdisk
+efibootmgr
+hfsprogs
+# GUI OS Installer
+calamares
+calamares-settings-debian
+# Wireless / AirDrop-alternative file sharing & mDNS discovery
+avahi-daemon
+avahi-utils
+kdeconnect

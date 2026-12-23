@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Daddu OS Eclipse Greeter
+Comment=Minimal obsidian, antique-gold, and forest-green login screen
+Exec=/usr/local/bin/daddu-eclipse-greeter
+Type=Application
+X-LightDM-Allow-Greeter=true

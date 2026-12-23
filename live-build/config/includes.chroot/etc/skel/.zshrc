@@ -1,4 +1,4 @@
-# NeonOS Zsh Configuration — Cyber/Hacker Neon + Clean macOS feel
+# Daddu OS Zsh Configuration — Cyber/Hacker Neon + Clean macOS feel
 
 export EDITOR="nvim"
 export VISUAL="nvim"

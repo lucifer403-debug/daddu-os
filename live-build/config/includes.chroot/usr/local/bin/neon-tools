@@ -3,17 +3,18 @@ set -euo pipefail
 
 usage() {
     cat <<'EOF'
-NeonOS Tools — Optional Security Suite Installer
+Daddu OS Tools — Optional Security Suite Installer
 
 Usage:
-  neon-tools list
-  neon-tools install <bundle>
+  daddu-tools list
+  daddu-tools install <bundle>
 
 Bundles:
   web-pro        Burp Suite / OWASP ZAP / feroxbuster / wpscan / mitmproxy
   rev-eng        Ghidra / radare2 / gdb / binwalk / foremost
   wireless-pro   kismet / wifite / hcxdumptool / hcxtools / bettercap / reaver
   ad-pentest     netexec / evil-winrm / responder / enum4linux-ng / impacket
+  sharing        kdeconnect + latest LocalSend & RQuickShare (.deb)
   kali-top10     kali-tools-top10 metapackage
 EOF
 }
@@ -24,6 +25,7 @@ bundle_packages() {
         rev-eng)      echo "ghidra radare2 gdb binwalk foremost" ;;
         wireless-pro) echo "kismet wifite hcxdumptool hcxtools bettercap reaver" ;;
         ad-pentest)   echo "netexec evil-winrm responder enum4linux-ng impacket-scripts python3-impacket" ;;
+        sharing)      echo "kdeconnect avahi-daemon avahi-utils" ;;
         kali-top10)   echo "kali-tools-top10" ;;
         *)            return 1 ;;
     esac

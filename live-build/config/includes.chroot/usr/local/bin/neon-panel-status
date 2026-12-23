@@ -28,4 +28,4 @@ else
 fi
 
 printf "<txt><span foreground='#8B949E'>CPU</span> %s  <span foreground='#8B949E'>RAM</span> %s  %s</txt>\n" "$TEMP" "$RAM" "$NET_TEXT"
-printf "<tool>NeonOS Telemetry — click NeonOS Studio to toggle Turbo Mode</tool>\n"
+printf "<tool>Daddu OS Telemetry — click Daddu OS Studio to toggle Turbo Mode</tool>\n"

@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=NeonOS Studio
+Name=Daddu OS Studio
 Comment=Switch Cyber Neon, Stealth macOS, Matrix Phosphor, and Turbo presets
 Exec=/usr/local/bin/neon-studio
 Icon=preferences-desktop-theme

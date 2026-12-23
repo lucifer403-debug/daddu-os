@@ -24,7 +24,7 @@
   </property>
   <property name="plugins" type="empty">
     <property name="plugin-1" type="string" value="whiskermenu">
-      <property name="button-title" type="string" value=" NeonOS"/>
+      <property name="button-title" type="string" value=" Daddu OS"/>
       <property name="show-button-title" type="bool" value="true"/>
       <property name="button-icon" type="string" value="security-high-symbolic"/>
     </property>

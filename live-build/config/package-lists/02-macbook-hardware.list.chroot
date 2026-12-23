@@ -1,14 +1,35 @@
-# 2011 MacBook Pro & Legacy Laptop Hardware Support
+# 2011 MacBook Pro & Comprehensive Wireless / Hardware Driver Pack
+# Note: DO NOT install broadcom-sta-dkms here — it conflicts with b43 and breaks monitor mode.
 mbpfan
 tlp
 thermald
 intel-microcode
+firmware-linux
 firmware-linux-nonfree
 firmware-misc-nonfree
+firmware-brcm80211
 firmware-iwlwifi
 firmware-atheros
 firmware-realtek
+firmware-mediatek
+firmware-zd1211
+firmware-libertas
+firmware-ti-connectivity
+firmware-amd-graphics
+firmware-sof-signed
 b43-fwcutter
+iw
+wireless-tools
+rfkill
+wireless-regdb
+bluez
+blueman
+bluez-firmware
+alsa-utils
+mesa-utils
+libgl1-mesa-dri
+xserver-xorg-video-intel
+xserver-xorg-video-radeon
 xserver-xorg-input-libinput
 brightnessctl
 lm-sensors

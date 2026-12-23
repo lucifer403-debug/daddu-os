@@ -6,9 +6,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     live-build \
     debootstrap \
     squashfs-tools \
+    zstd \
     xorriso \
     isolinux \
+    syslinux \
     syslinux-common \
+    syslinux-efi \
     grub-efi-amd64-bin \
     grub-pc-bin \
     mtools \
@@ -17,6 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     gnupg \
     kali-archive-keyring \
+    lsb-release \
     python3 \
     git \
     rsync \

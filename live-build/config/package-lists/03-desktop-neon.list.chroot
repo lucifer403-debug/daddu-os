@@ -1,4 +1,4 @@
-# Modernized Cyber-Neon + macOS-Inspired XFCE Desktop
+# Modernized Eclipse + Cyber-Neon + macOS-Inspired XFCE Desktop
 xorg
 xinit
 xfce4
@@ -10,16 +10,21 @@ xfce4-notifyd
 xfce4-genmon-plugin
 lightdm
 lightdm-gtk-greeter
+gir1.2-lightdm-1
+liblightdm-gobject-1-0
+python3-cairo
 plank
 picom
 rofi
 papirus-icon-theme
 fonts-jetbrains-mono
+fonts-inter
+fonts-montserrat
 fonts-noto
 fonts-font-awesome
+onboard
 qt5ct
 qt5-style-kvantum
-qt5-style-kvantum-themes
 lxappearance
 alacritty
 plymouth

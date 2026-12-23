@@ -37,7 +37,7 @@ smbclient
 radare2
 gdb
 binwalk
-exiftool
+libimage-exiftool-perl
 steghide
 tmux
 neovim

@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[Daddu OS] Ensuring /live/vmlinuz, /live/initrd.img, and GRUB menu are ready..."
+
+if [ -d binary/live ]; then
+    if [ ! -e binary/live/vmlinuz ]; then
+        LATEST_VMLINUZ="$(ls -1t binary/live/vmlinuz* 2>/dev/null | head -n1 || true)"
+        if [ -n "$LATEST_VMLINUZ" ]; then
+            cp -f "$LATEST_VMLINUZ" binary/live/vmlinuz
+            echo "[Daddu OS] Created binary/live/vmlinuz from $(basename "$LATEST_VMLINUZ")"
+        fi
+    fi
+    if [ ! -e binary/live/initrd.img ]; then
+        LATEST_INITRD="$(ls -1t binary/live/initrd.img* 2>/dev/null | head -n1 || true)"
+        if [ -n "$LATEST_INITRD" ]; then
+            cp -f "$LATEST_INITRD" binary/live/initrd.img
+            echo "[Daddu OS] Created binary/live/initrd.img from $(basename "$LATEST_INITRD")"
+        fi
+    fi
+fi
+
+# Ensure our 4-entry Daddu OS GRUB menu is in binary/boot/grub/grub.cfg
+if [ -f config/includes.binary/boot/grub/grub.cfg ]; then
+    mkdir -p binary/boot/grub
+    cp -f config/includes.binary/boot/grub/grub.cfg binary/boot/grub/grub.cfg
+    echo "[Daddu OS] Installed Daddu OS GRUB menu to binary/boot/grub/grub.cfg"
+fi

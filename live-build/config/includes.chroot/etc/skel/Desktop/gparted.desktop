@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=GParted Partition Manager
+Comment=Easy visual disk partitioning tool (resize, format, create partitions)
+Exec=pkexec gparted
+Icon=gparted
+Terminal=false
+Categories=System;Settings;
+StartupNotify=true

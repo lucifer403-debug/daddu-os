@@ -1,0 +1,970 @@
+#!/usr/bin/env python3
+"""Daddu OS — Eclipse LightDM Greeter (Obsidian, Antique Gold, Forest Green).
+
+Uses LightDM GObject Introspection (real Linux PAM auth) with optional motion,
+offline responsiveness, real session/language/accessibility/power controls, and
+automatic fingerprint detection (only shown when hardware + PAM stack exist).
+
+Run with `--preview` to test the UI safely inside an existing desktop session.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import math
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+BRAND_TEXT = "D A D D U  O S"
+MOTTO_TEXT = "V E N I   V I D I   V I C I"
+DEFAULT_WALLPAPER = "/usr/share/backgrounds/neon-os/eclipse.png"
+DEFAULT_PREFS_PATH = Path("/var/lib/lightdm/.config/daddu-eclipse.json")
+
+# Palette matching Eclipse specification
+OBSIDIAN = (0.016, 0.022, 0.019)
+PANEL_BG = (0.043, 0.055, 0.047)
+GOLD = (0.784, 0.631, 0.353)       # #C8A15A muted antique gold
+AMBER = (0.831, 0.541, 0.231)      # #D48A3B restrained failure amber
+FOREST = (0.184, 0.369, 0.271)     # #2F5E45 subtle forest green
+TEXT_MAIN = (0.918, 0.906, 0.875)  # warm alabaster
+TEXT_MUTED = (0.580, 0.588, 0.545)
+
+
+class GreeterState:
+    """Pure testable state machine for the Eclipse greeter."""
+
+    def __init__(self, initial_user: str = "daddu", reduce_motion: bool = False) -> None:
+        self.username: str = initial_user
+        self.auth_state: str = "idle"  # idle | authenticating | success | failure
+        self.error_message: str = ""
+        self.reduce_motion: bool = reduce_motion
+        self.large_text: bool = False
+        self.high_contrast: bool = False
+        self.password_visible: bool = False
+        self.fade_in_ms: int = 0 if reduce_motion else 400
+        self.controls_opacity: float = 1.0 if reduce_motion else 0.0
+        self.eclipse_scale: float = 1.0
+        self.selected_session: str = "xfce"
+        self.selected_language: str = "EN"
+        self.clear_password_pending: bool = False
+
+    def start_auth(self) -> None:
+        self.auth_state = "authenticating"
+        self.error_message = ""
+        self.clear_password_pending = False
+
+    def auth_succeeded(self) -> None:
+        self.auth_state = "success"
+        self.error_message = ""
+
+    def auth_failed(self, message: str = "Incorrect password. Please try again.") -> None:
+        self.auth_state = "failure"
+        self.error_message = message
+        self.clear_password_pending = True
+
+    def reset_input_feedback(self) -> None:
+        if self.auth_state == "failure":
+            self.auth_state = "idle"
+            self.error_message = ""
+
+    def border_color_hex(self) -> str:
+        if self.auth_state == "failure":
+            return "#D48A3B"  # restrained amber
+        if self.auth_state == "authenticating":
+            return "#C8A15A"
+        if self.high_contrast:
+            return "#E6D2A2"
+        return "#6E5A36"
+
+    def set_reduce_motion(self, enabled: bool) -> None:
+        self.reduce_motion = enabled
+        self.fade_in_ms = 0 if enabled else 400
+        if enabled:
+            self.controls_opacity = 1.0
+            self.eclipse_scale = 1.0
+
+
+def load_prefs(path: Path) -> dict[str, Any]:
+    defaults: dict[str, Any] = {
+        "reduce_motion": False,
+        "large_text": False,
+        "high_contrast": False,
+    }
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                defaults.update(data)
+        except (OSError, json.JSONDecodeError):
+            pass
+    return defaults
+
+
+def save_prefs(path: Path, prefs: dict[str, Any]) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(prefs, indent=2) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def detect_fingerprint_support(
+    pam_paths: tuple[Path, ...] = (Path("/etc/pam.d/lightdm"), Path("/etc/pam.d/common-auth")),
+    run_probe: bool = True,
+) -> bool:
+    """Return True ONLY if PAM enables pam_fprintd AND a fingerprint device is detected."""
+    pam_enabled = False
+    for p in pam_paths:
+        if p.is_file():
+            try:
+                content = p.read_text(encoding="utf-8", errors="ignore")
+                for line in content.splitlines():
+                    stripped = line.strip()
+                    if stripped and not stripped.startswith("#") and "pam_fprintd.so" in stripped:
+                        pam_enabled = True
+                        break
+            except OSError:
+                continue
+        if pam_enabled:
+            break
+
+    if not pam_enabled or not run_probe:
+        return False
+
+    try:
+        out = subprocess.check_output(
+            [
+                "dbus-send",
+                "--system",
+                "--print-reply",
+                "--dest=net.reactivated.Fprint",
+                "/net/reactivated/Fprint/Manager",
+                "net.reactivated.Fprint.Manager.GetDevices",
+            ],
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+            text=True,
+        )
+        return "object path" in out
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def build_css(state: GreeterState) -> str:
+    font_scale = 1.15 if state.large_text else 1.0
+    base_pt = round(11 * font_scale, 1)
+    title_pt = round(16 * font_scale, 1)
+    clock_pt = round(38 * font_scale, 1)
+    date_pt = round(11 * font_scale, 1)
+    motto_pt = round(8.5 * font_scale, 1)
+    small_pt = round(9.5 * font_scale, 1)
+    border_idle = "rgba(200, 161, 90, 0.36)" if not state.high_contrast else "rgba(230, 210, 162, 0.72)"
+    border_focus = "#D48A3B" if state.auth_state == "failure" else "#C8A15A"
+
+    return f"""
+window, .eclipse-root {{
+    background-color: #040605;
+    color: #EAE7DF;
+    font-family: "Inter", "Montserrat", "Noto Sans", sans-serif;
+    font-size: {base_pt}pt;
+}}
+
+.eclipse-brand {{
+    color: rgba(234, 231, 223, 0.88);
+    font-size: {round(10.5 * font_scale, 1)}pt;
+    font-weight: 500;
+    letter-spacing: 3px;
+}}
+
+.eclipse-clock {{
+    color: #EAE7DF;
+    font-size: {clock_pt}pt;
+    font-weight: 300;
+    letter-spacing: 1px;
+}}
+
+.eclipse-date {{
+    color: rgba(212, 210, 200, 0.78);
+    font-size: {date_pt}pt;
+    font-weight: 400;
+}}
+
+.eclipse-user-btn {{
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    color: #F0EDE5;
+    font-size: {title_pt}pt;
+    font-weight: 500;
+    padding: 4px 12px;
+    border-radius: 8px;
+}}
+
+.eclipse-user-btn:hover {{
+    background-color: rgba(200, 161, 90, 0.10);
+}}
+
+.eclipse-password {{
+    background-color: rgba(8, 12, 10, 0.80);
+    color: #F0EDE5;
+    caret-color: #C8A15A;
+    border: 1px solid {border_idle};
+    border-radius: 8px;
+    padding: 9px 14px;
+    min-width: 270px;
+    font-size: {base_pt}pt;
+    box-shadow: none;
+    transition: border-color 180ms ease;
+}}
+
+.eclipse-password:focus {{
+    border-color: {border_focus};
+    box-shadow: 0 0 0 1px rgba(200, 161, 90, 0.22);
+}}
+
+.eclipse-password.error {{
+    border-color: #D48A3B;
+    box-shadow: 0 0 0 1px rgba(212, 138, 59, 0.28);
+}}
+
+.eclipse-submit-btn {{
+    background-color: rgba(8, 12, 10, 0.78);
+    border: 1px solid {border_idle};
+    border-radius: 999px;
+    min-width: 38px;
+    min-height: 38px;
+    padding: 0;
+    color: #EAE7DF;
+}}
+
+.eclipse-submit-btn:hover {{
+    border-color: #C8A15A;
+    background-color: rgba(200, 161, 90, 0.14);
+}}
+
+.eclipse-error {{
+    color: #D48A3B;
+    font-size: {small_pt}pt;
+    min-height: 18px;
+}}
+
+.eclipse-fp {{
+    color: rgba(47, 130, 86, 0.90);
+    font-size: {small_pt}pt;
+}}
+
+.eclipse-motto {{
+    color: rgba(200, 161, 90, 0.52);
+    font-size: {motto_pt}pt;
+    letter-spacing: 3px;
+}}
+
+.eclipse-bar-btn {{
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    color: rgba(226, 224, 214, 0.78);
+    font-size: {small_pt}pt;
+    padding: 4px 8px;
+    border-radius: 6px;
+}}
+
+.eclipse-bar-btn:hover {{
+    color: #EAE7DF;
+    background-color: rgba(47, 94, 69, 0.22);
+}}
+
+.eclipse-sep {{
+    color: rgba(200, 161, 90, 0.42);
+    font-size: {small_pt}pt;
+}}
+
+popover, popover.background {{
+    background-color: rgba(11, 14, 12, 0.96);
+    border: 1px solid rgba(200, 161, 90, 0.32);
+    border-radius: 10px;
+    color: #EAE7DF;
+    padding: 6px;
+}}
+
+.eclipse-menu-item {{
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    color: #EAE7DF;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: {small_pt}pt;
+}}
+
+.eclipse-menu-item:hover {{
+    background-color: rgba(200, 161, 90, 0.16);
+}}
+"""
+
+
+def run_greeter(preview: bool = False, wallpaper_path: str = DEFAULT_WALLPAPER, reduce_motion_flag: bool | None = None) -> int:
+    import cairo
+    import gi
+
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
+
+    lightdm_mod = None
+    greeter_backend = None
+    if not preview:
+        gi.require_version("LightDM", "1")
+        from gi.repository import LightDM
+
+        lightdm_mod = LightDM
+        greeter_backend = LightDM.Greeter()
+        greeter_backend.connect_to_daemon_sync()
+
+    prefs_path = Path.home() / ".config" / "daddu-eclipse.json" if preview else DEFAULT_PREFS_PATH
+    prefs = load_prefs(prefs_path)
+    if reduce_motion_flag is not None:
+        prefs["reduce_motion"] = reduce_motion_flag
+
+    # Resolve users, sessions, languages
+    users: list[tuple[str, str]] = []
+    if lightdm_mod is not None:
+        for u in lightdm_mod.UserList.get_instance().get_users():
+            display = u.get_display_name() or u.get_name()
+            users.append((u.get_name(), display))
+    if not users:
+        users = [("daddu", "Daddu")]
+
+    sessions: list[tuple[str, str]] = []
+    if lightdm_mod is not None:
+        for s in lightdm_mod.get_sessions():
+            sessions.append((s.get_key(), s.get_name()))
+    if not sessions:
+        sessions = [("xfce", "XFCE")]
+
+    languages: list[tuple[str, str]] = []
+    if lightdm_mod is not None:
+        for lang in lightdm_mod.get_languages()[:20]:
+            code = lang.get_code().split(".")[0]
+            languages.append((code, f"{lang.get_name()} ({code})"))
+    if not languages:
+        languages = [("en_US", "English (EN)")]
+
+    state = GreeterState(initial_user=users[0][0], reduce_motion=bool(prefs["reduce_motion"]))
+    state.large_text = bool(prefs["large_text"])
+    state.high_contrast = bool(prefs["high_contrast"])
+    state.selected_session = sessions[0][0]
+    state.selected_language = languages[0][0]
+
+    has_fingerprint = detect_fingerprint_support(run_probe=not preview)
+
+    # Load eclipse pixbuf once for instant offline rendering
+    pixbuf = None
+    for candidate in (wallpaper_path, "/usr/share/backgrounds/daddu-default.png"):
+        if candidate and Path(candidate).is_file():
+            try:
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file(candidate)
+                break
+            except GLib.Error:
+                pass
+
+    css_provider = Gtk.CssProvider()
+    display = Gdk.Display.get_default()
+    screen = Gdk.Screen.get_default()
+
+    def apply_css() -> None:
+        css_provider.load_from_data(build_css(state).encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(
+            screen, css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+    apply_css()
+
+    win = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
+    win.set_title("Daddu OS — Eclipse")
+    win.get_style_context().add_class("eclipse-root")
+    if preview:
+        win.set_default_size(1280, 720)
+        win.set_position(Gtk.WindowPosition.CENTER)
+    else:
+        monitor = display.get_primary_monitor() or display.get_monitor(0)
+        geom = monitor.get_geometry()
+        win.move(geom.x, geom.y)
+        win.set_default_size(geom.width, geom.height)
+        win.fullscreen()
+
+    # Animation variables
+    load_start_us = GLib.get_monotonic_time()
+    success_start_us = 0
+    spinner_angle = 0.0
+    fade_black = 0.0 if state.reduce_motion else 1.0
+    onboard_proc: subprocess.Popen | None = None
+
+    overlay = Gtk.Overlay()
+    win.add(overlay)
+
+    # Background Canvas (Eclipse + subtle idle glow + 400ms dissolve from black + expand on success)
+    bg_area = Gtk.DrawingArea()
+    overlay.add(bg_area)
+
+    def on_draw_bg(widget: Gtk.Widget, cr: cairo.Context) -> bool:
+        w = widget.get_allocated_width()
+        h = widget.get_allocated_height()
+        cr.set_source_rgb(*OBSIDIAN)
+        cr.rectangle(0, 0, w, h)
+        cr.fill()
+
+        if pixbuf is not None:
+            pw, ph = pixbuf.get_width(), pixbuf.get_height()
+            base_scale = max(w / pw, h / ph)
+            scale = base_scale * state.eclipse_scale
+            cr.save()
+            cr.translate(w / 2.0, h / 2.0)
+            cr.scale(scale, scale)
+            Gdk.cairo_set_source_pixbuf(cr, pixbuf, -pw / 2.0, -ph / 2.0)
+            cr.paint()
+            cr.restore()
+
+            # Barely perceptible antique-gold ambient breathing glow on upper-right rim
+            if not state.reduce_motion and state.auth_state != "success":
+                t_sec = (GLib.get_monotonic_time() - load_start_us) / 1_000_000.0
+                pulse = 0.5 + 0.5 * math.sin(t_sec * (2.0 * math.pi / 6.5))
+                gx = w * 0.5 + h * 0.30
+                gy = h * 0.5 - h * 0.31
+                grad = cairo.RadialGradient(gx, gy, h * 0.02, gx, gy, h * 0.32)
+                grad.add_color_stop_rgba(0.0, GOLD[0], GOLD[1], GOLD[2], 0.055 * pulse)
+                grad.add_color_stop_rgba(1.0, GOLD[0], GOLD[1], GOLD[2], 0.0)
+                cr.set_source(grad)
+                cr.rectangle(0, 0, w, h)
+                cr.fill()
+
+        if fade_black > 0.001:
+            cr.set_source_rgba(0.0, 0.0, 0.0, fade_black)
+            cr.rectangle(0, 0, w, h)
+            cr.fill()
+        return False
+
+    bg_area.connect("draw", on_draw_bg)
+
+    # Foreground UI container
+    ui_root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    ui_root.set_margin_start(36)
+    ui_root.set_margin_end(36)
+    ui_root.set_margin_top(28)
+    ui_root.set_margin_bottom(24)
+    overlay.add_overlay(ui_root)
+
+    # Top bar: left crescent logo + "DADDU OS", right clock + date
+    top_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+    ui_root.pack_start(top_bar, False, False, 0)
+
+    brand_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+    logo_area = Gtk.DrawingArea()
+    logo_area.set_size_request(28, 28)
+
+    def on_draw_logo(_w: Gtk.Widget, cr: cairo.Context) -> bool:
+        cr.set_source_rgba(GOLD[0], GOLD[1], GOLD[2], 0.72)
+        cr.set_line_width(1.2)
+        cr.arc(14, 14, 11, 0, 2 * math.pi)
+        cr.stroke()
+        cr.set_source_rgb(*OBSIDIAN)
+        cr.arc(18, 14, 9.6, 0, 2 * math.pi)
+        cr.fill()
+        cr.set_source_rgba(TEXT_MAIN[0], TEXT_MAIN[1], TEXT_MAIN[2], 0.85)
+        cr.set_line_width(1.0)
+        cr.arc(14, 14, 11, math.pi * 0.65, math.pi * 1.45)
+        cr.stroke()
+        return False
+
+    logo_area.connect("draw", on_draw_logo)
+    brand_lbl = Gtk.Label(label=BRAND_TEXT)
+    brand_lbl.get_style_context().add_class("eclipse-brand")
+    brand_box.pack_start(logo_area, False, False, 0)
+    brand_box.pack_start(brand_lbl, False, False, 0)
+    top_bar.pack_start(brand_box, False, False, 0)
+
+    clock_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+    clock_lbl = Gtk.Label()
+    clock_lbl.set_xalign(1.0)
+    clock_lbl.get_style_context().add_class("eclipse-clock")
+    date_lbl = Gtk.Label()
+    date_lbl.set_xalign(1.0)
+    date_lbl.get_style_context().add_class("eclipse-date")
+    clock_box.pack_start(clock_lbl, False, False, 0)
+    clock_box.pack_start(date_lbl, False, False, 0)
+    top_bar.pack_end(clock_box, False, False, 0)
+
+    def update_clock() -> bool:
+        now = datetime.datetime.now()
+        clock_lbl.set_text(now.strftime("%H:%M"))
+        date_lbl.set_text(now.strftime("%A, %-d %B"))
+        return True
+
+    update_clock()
+
+    # Center auth column
+    center_outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    center_outer.set_valign(Gtk.Align.CENTER)
+    center_outer.set_halign(Gtk.Align.CENTER)
+    ui_root.pack_start(center_outer, True, True, 0)
+
+    # Crescent Avatar
+    avatar_area = Gtk.DrawingArea()
+    avatar_area.set_size_request(86, 86)
+    avatar_area.set_halign(Gtk.Align.CENTER)
+
+    def on_draw_avatar(_w: Gtk.Widget, cr: cairo.Context) -> bool:
+        cr.arc(43, 43, 39, 0, 2 * math.pi)
+        cr.clip()
+        # Dark slate circle
+        grad = cairo.RadialGradient(34, 30, 6, 43, 43, 44)
+        grad.add_color_stop_rgb(0.0, 0.14, 0.15, 0.13)
+        grad.add_color_stop_rgb(1.0, 0.04, 0.05, 0.04)
+        cr.set_source(grad)
+        cr.rectangle(0, 0, 86, 86)
+        cr.fill()
+        # Warm antique-gold mini crescent
+        cr.set_source_rgba(GOLD[0], GOLD[1], GOLD[2], 0.90)
+        cr.arc(41, 44, 21, 0, 2 * math.pi)
+        cr.fill()
+        cr.set_source_rgb(0.07, 0.08, 0.07)
+        cr.arc(46, 39, 19.5, 0, 2 * math.pi)
+        cr.fill()
+        # Hairline ring
+        cr.reset_clip()
+        cr.set_source_rgba(GOLD[0], GOLD[1], GOLD[2], 0.25)
+        cr.set_line_width(1.0)
+        cr.arc(43, 43, 39, 0, 2 * math.pi)
+        cr.stroke()
+        return False
+
+    avatar_area.connect("draw", on_draw_avatar)
+    center_outer.pack_start(avatar_area, False, False, 14)
+
+    # Account switcher button
+    def get_display_name(username: str) -> str:
+        for u, disp in users:
+            if u == username:
+                return disp
+        return username
+
+    user_btn = Gtk.Button(label=f"{get_display_name(state.username)}  ⌄")
+    user_btn.get_style_context().add_class("eclipse-user-btn")
+    user_btn.set_halign(Gtk.Align.CENTER)
+    center_outer.pack_start(user_btn, False, False, 10)
+
+    # Password row + circular arrow/spinner submit button
+    pw_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+    pw_row.set_halign(Gtk.Align.CENTER)
+    center_outer.pack_start(pw_row, False, False, 6)
+
+    pw_entry = Gtk.Entry()
+    pw_entry.set_visibility(False)
+    pw_entry.set_placeholder_text("Password")
+    pw_entry.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, "view-reveal-symbolic")
+    pw_entry.get_style_context().add_class("eclipse-password")
+    pw_row.pack_start(pw_entry, False, False, 0)
+
+    submit_btn = Gtk.Button()
+    submit_btn.get_style_context().add_class("eclipse-submit-btn")
+    submit_area = Gtk.DrawingArea()
+    submit_area.set_size_request(24, 24)
+    submit_btn.add(submit_area)
+    pw_row.pack_start(submit_btn, False, False, 0)
+
+    def on_draw_submit(_w: Gtk.Widget, cr: cairo.Context) -> bool:
+        cx, cy = 12.0, 12.0
+        if state.auth_state == "authenticating":
+            cr.set_source_rgba(GOLD[0], GOLD[1], GOLD[2], 0.25)
+            cr.set_line_width(1.6)
+            cr.arc(cx, cy, 7.5, 0, 2 * math.pi)
+            cr.stroke()
+            cr.set_source_rgba(GOLD[0], GOLD[1], GOLD[2], 0.95)
+            cr.arc(cx, cy, 7.5, spinner_angle, spinner_angle + math.pi * 0.72)
+            cr.stroke()
+        else:
+            cr.set_source_rgba(TEXT_MAIN[0], TEXT_MAIN[1], TEXT_MAIN[2], 0.90)
+            cr.set_line_width(1.4)
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            cr.move_to(6.5, cy)
+            cr.line_to(17.5, cy)
+            cr.move_to(13.0, cy - 4.2)
+            cr.line_to(17.5, cy)
+            cr.line_to(13.0, cy + 4.2)
+            cr.stroke()
+        return False
+
+    submit_area.connect("draw", on_draw_submit)
+
+    error_lbl = Gtk.Label(label="")
+    error_lbl.get_style_context().add_class("eclipse-error")
+    error_lbl.set_halign(Gtk.Align.CENTER)
+    center_outer.pack_start(error_lbl, False, False, 4)
+
+    if has_fingerprint:
+        fp_lbl = Gtk.Label(label="Touch fingerprint sensor or enter password")
+        fp_lbl.get_style_context().add_class("eclipse-fp")
+        fp_lbl.set_halign(Gtk.Align.CENTER)
+        center_outer.pack_start(fp_lbl, False, False, 2)
+
+    # Toggle password visibility icon
+    def on_icon_press(_entry: Gtk.Entry, pos: Gtk.EntryIconPosition, _event: Gdk.Event) -> None:
+        if pos == Gtk.EntryIconPosition.SECONDARY:
+            state.password_visible = not state.password_visible
+            pw_entry.set_visibility(state.password_visible)
+            icon = "view-conceal-symbolic" if state.password_visible else "view-reveal-symbolic"
+            pw_entry.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, icon)
+
+    pw_entry.connect("icon-press", on_icon_press)
+
+    def set_error_ui(msg: str) -> None:
+        state.auth_failed(msg)
+        pw_entry.get_style_context().add_class("error")
+        error_lbl.set_text(msg)
+        pw_entry.set_text("")
+        pw_entry.set_sensitive(True)
+        submit_btn.set_sensitive(True)
+        pw_entry.grab_focus()
+        submit_area.queue_draw()
+
+    def clear_error_ui(_w: Any = None) -> None:
+        if state.auth_state == "failure":
+            state.reset_input_feedback()
+            pw_entry.get_style_context().remove_class("error")
+            error_lbl.set_text("")
+
+    pw_entry.connect("changed", clear_error_ui)
+
+    def trigger_success_transition() -> None:
+        nonlocal success_start_us
+        state.auth_succeeded()
+        error_lbl.set_text("")
+        pw_entry.get_style_context().remove_class("error")
+        success_start_us = GLib.get_monotonic_time()
+        submit_area.queue_draw()
+        if state.reduce_motion:
+            if preview:
+                Gtk.main_quit()
+            elif greeter_backend is not None:
+                greeter_backend.start_session_sync(state.selected_session)
+
+    # Submit authentication (real PAM via LightDM or preview demo)
+    def submit_auth(_w: Any = None) -> None:
+        if state.auth_state in ("authenticating", "success"):
+            return
+        password = pw_entry.get_text()
+        state.start_auth()
+        pw_entry.get_style_context().remove_class("error")
+        error_lbl.set_text("")
+        pw_entry.set_sensitive(False)
+        submit_btn.set_sensitive(False)
+        submit_area.queue_draw()
+
+        if preview:
+            def finish_preview() -> bool:
+                if password == "daddu" or password == "test":
+                    trigger_success_transition()
+                else:
+                    set_error_ui("Incorrect password. (Preview hint: daddu)")
+                return False
+
+            GLib.timeout_add(700, finish_preview)
+            return
+
+        assert greeter_backend is not None
+        if greeter_backend.get_in_authentication():
+            greeter_backend.cancel_authentication()
+        greeter_backend.authenticate(state.username)
+        # Wait for show-prompt callback to respond with the typed password
+        pending_secret["value"] = password
+
+    pending_secret: dict[str, str | None] = {"value": None}
+
+    if greeter_backend is not None:
+        def on_show_prompt(_g: Any, _text: str, prompt_type: Any) -> None:
+            secret = pending_secret.get("value")
+            if secret is not None:
+                pending_secret["value"] = None
+                greeter_backend.respond(secret)
+
+        def on_show_message(_g: Any, text: str, _msg_type: Any) -> None:
+            error_lbl.set_text(text)
+
+        def on_auth_complete(g: Any) -> None:
+            if g.get_is_authenticated():
+                trigger_success_transition()
+            else:
+                set_error_ui("Incorrect password. Please try again.")
+
+        greeter_backend.connect("show-prompt", on_show_prompt)
+        greeter_backend.connect("show-message", on_show_message)
+        greeter_backend.connect("authentication-complete", on_auth_complete)
+
+    pw_entry.connect("activate", submit_auth)
+    submit_btn.connect("clicked", submit_auth)
+
+    # Compact dark popover helper
+    def show_popover(anchor: Gtk.Widget, rows: list[tuple[str, Any]]) -> None:
+        pop = Gtk.Popover.new(anchor)
+        pop.set_position(Gtk.PositionType.TOP if anchor != user_btn else Gtk.PositionType.BOTTOM)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        for label_text, callback in rows:
+            b = Gtk.Button(label=label_text)
+            b.get_style_context().add_class("eclipse-menu-item")
+            b.set_halign(Gtk.Align.FILL)
+
+            def make_handler(cb: Any, p: Gtk.Popover) -> Any:
+                def handler(_btn: Gtk.Button) -> None:
+                    p.popdown()
+                    cb()
+                return handler
+
+            b.connect("clicked", make_handler(callback, pop))
+            box.pack_start(b, False, False, 0)
+        pop.add(box)
+        box.show_all()
+        pop.popup()
+
+    # Account switcher popover
+    def open_user_menu(_btn: Gtk.Button) -> None:
+        rows: list[tuple[str, Any]] = []
+        for uname, disp in users:
+            def pick(u: str = uname, d: str = disp) -> None:
+                state.username = u
+                user_btn.set_label(f"{d}  ⌄")
+                clear_error_ui()
+                pw_entry.grab_focus()
+            rows.append((f"●  {disp}" if uname == state.username else f"    {disp}", pick))
+        show_popover(user_btn, rows)
+
+    user_btn.connect("clicked", open_user_menu)
+
+    # Bottom bar: left (Session · Language · Accessibility), center (VENI VIDI VICI), right (Sleep · Restart · Shutdown)
+    bottom_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+    ui_root.pack_end(bottom_bar, False, False, 0)
+
+    left_opts = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+    left_opts.set_halign(Gtk.Align.START)
+
+    session_lbl = sessions[0][1]
+    session_btn = Gtk.Button(label=session_lbl)
+    session_btn.get_style_context().add_class("eclipse-bar-btn")
+
+    def open_session_menu(_b: Gtk.Button) -> None:
+        rows = []
+        for key, name in sessions:
+            def pick(k: str = key, n: str = name) -> None:
+                state.selected_session = k
+                session_btn.set_label(n)
+            rows.append((f"●  {name}" if key == state.selected_session else f"    {name}", pick))
+        show_popover(session_btn, rows)
+
+    session_btn.connect("clicked", open_session_menu)
+
+    dot_sep = Gtk.Label(label="·")
+    dot_sep.get_style_context().add_class("eclipse-sep")
+
+    lang_btn = Gtk.Button(label=state.selected_language.split("_")[0].upper())
+    lang_btn.get_style_context().add_class("eclipse-bar-btn")
+
+    def open_lang_menu(_b: Gtk.Button) -> None:
+        rows = []
+        for code, name in languages:
+            def pick(c: str = code) -> None:
+                state.selected_language = c
+                lang_btn.set_label(c.split("_")[0].upper())
+                if lightdm_mod is None:
+                    return
+                os.environ["LANG"] = f"{c}.UTF-8"
+            rows.append((name, pick))
+        show_popover(lang_btn, rows)
+
+    lang_btn.connect("clicked", open_lang_menu)
+
+    pipe_sep = Gtk.Label(label="|")
+    pipe_sep.get_style_context().add_class("eclipse-sep")
+
+    a11y_btn = Gtk.Button(label="♿")
+    a11y_btn.set_tooltip_text("Accessibility & motion options")
+    a11y_btn.get_style_context().add_class("eclipse-bar-btn")
+
+    def open_a11y_menu(_b: Gtk.Button) -> None:
+        nonlocal onboard_proc
+
+        def toggle_motion() -> None:
+            state.set_reduce_motion(not state.reduce_motion)
+            prefs["reduce_motion"] = state.reduce_motion
+            save_prefs(prefs_path, prefs)
+            bg_area.queue_draw()
+
+        def toggle_large_text() -> None:
+            state.large_text = not state.large_text
+            prefs["large_text"] = state.large_text
+            save_prefs(prefs_path, prefs)
+            apply_css()
+
+        def toggle_contrast() -> None:
+            state.high_contrast = not state.high_contrast
+            prefs["high_contrast"] = state.high_contrast
+            save_prefs(prefs_path, prefs)
+            apply_css()
+
+        def toggle_osk() -> None:
+            nonlocal onboard_proc
+            if onboard_proc is not None and onboard_proc.poll() is None:
+                onboard_proc.terminate()
+                onboard_proc = None
+            else:
+                try:
+                    onboard_proc = subprocess.Popen(["onboard"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except OSError:
+                    pass
+
+        rows = [
+            (f"{'✓ ' if state.reduce_motion else '    '}Reduce motion", toggle_motion),
+            (f"{'✓ ' if state.large_text else '    '}Large text", toggle_large_text),
+            (f"{'✓ ' if state.high_contrast else '    '}High contrast", toggle_contrast),
+            ("    On-screen keyboard", toggle_osk),
+        ]
+        show_popover(a11y_btn, rows)
+
+    a11y_btn.connect("clicked", open_a11y_menu)
+
+    left_opts.pack_start(session_btn, False, False, 0)
+    left_opts.pack_start(dot_sep, False, False, 0)
+    left_opts.pack_start(lang_btn, False, False, 0)
+    left_opts.pack_start(pipe_sep, False, False, 0)
+    left_opts.pack_start(a11y_btn, False, False, 0)
+
+    motto_lbl = Gtk.Label(label=MOTTO_TEXT)
+    motto_lbl.get_style_context().add_class("eclipse-motto")
+    motto_lbl.set_hexpand(True)
+    motto_lbl.set_halign(Gtk.Align.CENTER)
+
+    right_power = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+    right_power.set_halign(Gtk.Align.END)
+
+    def make_power_btn(glyph: str, tooltip: str, action_label: str, action_fn: Any) -> Gtk.Button:
+        btn = Gtk.Button(label=glyph)
+        btn.set_tooltip_text(tooltip)
+        btn.get_style_context().add_class("eclipse-bar-btn")
+
+        def on_click(_b: Gtk.Button) -> None:
+            show_popover(btn, [(action_label, action_fn), ("Cancel", lambda: None)])
+
+        btn.connect("clicked", on_click)
+        return btn
+
+    def do_suspend() -> None:
+        if preview:
+            Gtk.main_quit()
+        elif lightdm_mod is not None and lightdm_mod.get_can_suspend():
+            lightdm_mod.suspend()
+
+    def do_restart() -> None:
+        if preview:
+            Gtk.main_quit()
+        elif lightdm_mod is not None and lightdm_mod.get_can_restart():
+            lightdm_mod.restart()
+
+    def do_shutdown() -> None:
+        if preview:
+            Gtk.main_quit()
+        elif lightdm_mod is not None and lightdm_mod.get_can_shutdown():
+            lightdm_mod.shutdown()
+
+    can_suspend = preview or (lightdm_mod is not None and lightdm_mod.get_can_suspend())
+    can_restart = preview or (lightdm_mod is not None and lightdm_mod.get_can_restart())
+    can_shutdown = preview or (lightdm_mod is not None and lightdm_mod.get_can_shutdown())
+
+    if can_suspend:
+        right_power.pack_start(make_power_btn("☾", "Sleep", "Sleep now", do_suspend), False, False, 0)
+    if can_restart:
+        right_power.pack_start(make_power_btn("↻", "Restart", "Restart now", do_restart), False, False, 0)
+    if can_shutdown:
+        right_power.pack_start(make_power_btn("⏻", "Shutdown", "Shut down now", do_shutdown), False, False, 0)
+
+    bottom_bar.pack_start(left_opts, False, False, 0)
+    bottom_bar.pack_start(motto_lbl, True, True, 0)
+    bottom_bar.pack_end(right_power, False, False, 0)
+
+    # Smooth 60Hz tick for load dissolve, idle glow, progress ring, and success transition
+    def tick() -> bool:
+        nonlocal fade_black, spinner_angle
+        now_us = GLib.get_monotonic_time()
+        elapsed_ms = (now_us - load_start_us) / 1000.0
+
+        if state.reduce_motion:
+            fade_black = 0.0
+            state.controls_opacity = 1.0
+            state.eclipse_scale = 1.0
+            ui_root.set_opacity(1.0)
+        else:
+            if state.auth_state == "success":
+                s_ms = (now_us - success_start_us) / 1000.0
+                t = min(1.0, s_ms / 380.0)
+                state.controls_opacity = 1.0 - t
+                state.eclipse_scale = 1.0 + 0.06 * t
+                ui_root.set_opacity(state.controls_opacity)
+                bg_area.queue_draw()
+                if t >= 1.0:
+                    if preview:
+                        Gtk.main_quit()
+                    elif greeter_backend is not None:
+                        greeter_backend.start_session_sync(state.selected_session)
+                    return False
+                return True
+            if elapsed_ms <= 450.0:
+                t = min(1.0, elapsed_ms / 400.0)
+                # Ease-out cubic
+                eased = 1.0 - (1.0 - t) ** 3
+                fade_black = 1.0 - eased
+                state.controls_opacity = eased
+                ui_root.set_opacity(eased)
+            else:
+                fade_black = 0.0
+                ui_root.set_opacity(1.0)
+
+        if state.auth_state == "authenticating":
+            spinner_angle = (spinner_angle + 0.24) % (2.0 * math.pi)
+            submit_area.queue_draw()
+
+        if not state.reduce_motion:
+            bg_area.queue_draw()
+        return True
+
+    if state.reduce_motion:
+        ui_root.set_opacity(1.0)
+    else:
+        ui_root.set_opacity(0.0)
+
+    GLib.timeout_add_seconds(1, update_clock)
+    GLib.timeout_add(33, tick)  # ~30 fps — silky and super light on Intel HD 3000
+
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    pw_entry.grab_focus()
+    Gtk.main()
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="daddu-eclipse-greeter", description="Daddu OS Eclipse Login Screen")
+    p.add_argument("--preview", action="store_true", help="Run in safe desktop preview mode (no PAM changes)")
+    p.add_argument("--wallpaper", default=DEFAULT_WALLPAPER, help="Path to Eclipse background PNG")
+    p.add_argument("--reduce-motion", action="store_true", default=None, help="Disable animations")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv if argv is not None else sys.argv[1:])
+    return run_greeter(preview=args.preview, wallpaper_path=args.wallpaper, reduce_motion_flag=args.reduce_motion)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

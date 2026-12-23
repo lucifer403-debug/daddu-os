@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Daddu OS
+Comment=Install Daddu OS permanently to your MacBook Pro disk
+Exec=pkexec calamares
+Icon=system-software-install
+Terminal=false
+Categories=System;Settings;
+StartupNotify=true
