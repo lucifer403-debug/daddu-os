@@ -259,7 +259,7 @@ grub-mkstandalone \
     --output="$ISO_ROOT/EFI/BOOT/BOOTX64.EFI" \
     --locales="" \
     --fonts="" \
-    --modules="part_gpt part_msdos fat exfat iso9660 ext2 search search_fs_file normal configfile linux initrd all_video gfxterm font ls" \
+    --modules="part_gpt part_msdos fat exfat iso9660 ext2 search search_fs_file normal configfile linux all_video gfxterm font ls" \
     "boot/grub/grub.cfg=${EFI_GRUB_CFG}"
 rm -f "$EFI_GRUB_CFG"
 cp -f "$ISO_ROOT/EFI/BOOT/BOOTX64.EFI" "${DIST_DIR}/BOOTX64.EFI"
