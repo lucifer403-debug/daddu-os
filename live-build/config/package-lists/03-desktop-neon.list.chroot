@@ -13,7 +13,7 @@ lightdm-gtk-greeter
 gir1.2-lightdm-1
 liblightdm-gobject-1-0
 python3-cairo
-plank
+xfce4-docklike-plugin
 picom
 rofi
 papirus-icon-theme

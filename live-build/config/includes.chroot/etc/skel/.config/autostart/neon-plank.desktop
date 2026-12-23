@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=NeonOS Plank Dock
-Comment=Floating glass macOS-style dock
+Name=Daddu OS Plank Dock
+Comment=Disabled — replaced by native xfce4-docklike-plugin bottom dock
 Exec=plank
-Hidden=false
-NoDisplay=false
-X-GNOME-Autostart-enabled=true
+Hidden=true
+NoDisplay=true
+X-GNOME-Autostart-enabled=false
 OnlyShowIn=XFCE;
