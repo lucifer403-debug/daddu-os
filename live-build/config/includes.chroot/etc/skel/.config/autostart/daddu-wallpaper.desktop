@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Daddu OS Eclipse Wallpaper
+Comment=Apply Eclipse wallpaper once on first login across all monitors
+Exec=/usr/local/bin/daddu-apply-wallpaper
+OnlyShowIn=XFCE;
+Terminal=false
+StartupNotify=false

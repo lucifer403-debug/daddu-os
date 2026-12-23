@@ -14,19 +14,19 @@ from typing import Any
 PRESETS: dict[str, dict[str, Any]] = {
     "eclipse": {
         "label": "Eclipse",
-        "description": "Obsidian black, muted antique-gold light, subtle forest-green accents",
+        "description": "Refined matte obsidian, muted antique-gold accents, low RAM/power",
         "accent": "#C8A15A",
-        "accent_alt": "#2F5E45",
-        "panel_bg": "rgba(6, 9, 7, 0.86)",
-        "panel_border": "rgba(200, 161, 90, 0.28)",
-        "menu_bg": "#0B0E0C",
+        "accent_alt": "#6EA885",
+        "panel_bg": "rgba(16, 18, 17, 0.88)",
+        "panel_border": "rgba(255, 255, 255, 0.08)",
+        "menu_bg": "#161918",
         "wallpaper": "/usr/share/backgrounds/neon-os/eclipse.png",
         "picom_enabled": True,
         "blur": False,
-        "corner_radius": 12,
+        "corner_radius": 10,
         "shadow": True,
         "fading": True,
-        "inactive_opacity": 0.97,
+        "inactive_opacity": 1.0,
     },
     "cyber-neon": {
         "label": "Cyber Neon",
@@ -138,7 +138,7 @@ def render_gtk_css(preset: dict[str, Any]) -> str:
     background-color: @neon_bg;
     border-bottom: 1px solid {preset["panel_border"]};
     color: @neon_fg;
-    font-family: "JetBrains Mono", "Noto Sans", sans-serif;
+    font-family: "Inter", "Noto Sans", sans-serif;
     font-size: 9.5pt;
 }}
 

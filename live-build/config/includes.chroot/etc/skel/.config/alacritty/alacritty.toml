@@ -1,8 +1,8 @@
-# NeonOS Alacritty Terminal — Cyber Neon palette
+# Daddu OS Alacritty — Refined Matte Obsidian / Eclipse palette
 
 [window]
-opacity = 0.90
-padding = { x = 12, y = 10 }
+opacity = 0.96
+padding = { x = 14, y = 12 }
 decorations = "full"
 dynamic_title = true
 
@@ -10,7 +10,7 @@ dynamic_title = true
 history = 10000
 
 [font]
-size = 11.0
+size = 10.5
 
 [font.normal]
 family = "JetBrains Mono"
@@ -21,29 +21,29 @@ family = "JetBrains Mono"
 style = "Bold"
 
 [colors.primary]
-background = "#0B0E14"
-foreground = "#E6EDF3"
+background = "#111312"
+foreground = "#E8E6E1"
 
 [colors.cursor]
-text = "#0B0E14"
-cursor = "#00F0FF"
+text = "#111312"
+cursor = "#C8A15A"
 
 [colors.normal]
-black   = "#161B22"
-red     = "#FF3366"
-green   = "#00FF88"
-yellow  = "#FFB800"
-blue    = "#4DA3FF"
-magenta = "#BD00FF"
-cyan    = "#00F0FF"
-white   = "#D0D7DE"
+black   = "#1C1F1D"
+red     = "#C96A5B"
+green   = "#6EA885"
+yellow  = "#C8A15A"
+blue    = "#6C98B8"
+magenta = "#9E82A8"
+cyan    = "#6FA39E"
+white   = "#D4D2CC"
 
 [colors.bright]
-black   = "#484F58"
-red     = "#FF668C"
-green   = "#4DFFA6"
-yellow  = "#FFD24D"
-blue    = "#79C0FF"
-magenta = "#D266FF"
-cyan    = "#66F7FF"
-white   = "#FFFFFF"
+black   = "#555B57"
+red     = "#DD8274"
+green   = "#86BE9C"
+yellow  = "#D9B878"
+blue    = "#88B2CE"
+magenta = "#B69CC0"
+cyan    = "#8ABCB7"
+white   = "#F2F0EC"

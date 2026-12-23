@@ -209,12 +209,20 @@ class TestXfceXmlAndAssets(unittest.TestCase):
         toggle_src = (CHROOT / "usr/local/bin/daddu-quickshare-toggle").read_text(encoding="utf-8")
         self.assertIn("/opt/localsend_app/localsend_app", toggle_src)
         dock_rc = (CHROOT / "etc/skel/.config/xfce4/panel/docklike-10.rc").read_text(encoding="utf-8")
-        self.assertIn("firefox-esr.desktop", dock_rc)
-        self.assertIn("install-daddu-os.desktop", dock_rc)
-        self.assertIn("gparted.desktop", dock_rc)
+        self.assertIn("/usr/share/applications/firefox-esr.desktop", dock_rc)
+        self.assertIn("/usr/share/applications/gparted.desktop", dock_rc)
         bl_src = (CHROOT / "usr/share/calamares/helpers/calamares-bootloader-config").read_text(encoding="utf-8")
         self.assertIn("grub-efi-amd64-bin", bl_src)
         self.assertIn("radeon.modeset=0", bl_src)
+        self.assertIn('mkdir -p "$CHROOT/boot/grub"', bl_src)
+        sf_src = (CHROOT / "usr/share/calamares/helpers/calamares-sources-final").read_text(encoding="utf-8")
+        self.assertIn("kali-rolling", sf_src)
+        self.assertNotIn("deb.debian.org", sf_src)
+        pkg_conf = (CHROOT / "etc/calamares/modules/packages.conf").read_text(encoding="utf-8")
+        self.assertNotIn("live-task-localisation", pkg_conf)
+        self.assertNotIn("live-task-recommended", pkg_conf)
+        brand = (CHROOT / "etc/calamares/branding/debian/branding.desc").read_text(encoding="utf-8")
+        self.assertIn("productName:         Daddu OS", brand)
 
 
 if __name__ == "__main__":

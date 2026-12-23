@@ -11,24 +11,23 @@ if [ -f "$CMD_SWAP_FLAG" ] && [ "$(cat "$CMD_SWAP_FLAG" 2>/dev/null)" = "on" ]; 
     setxkbmap -option ctrl:swap_lwin_lctl 2>/dev/null || true
 fi
 
-# Respect Neon Studio Turbo Mode
+# Respect Daddu OS Studio Turbo Mode
 if [ -f "$DISABLE_FLAG" ]; then
     echo "[neon-picom-start] Turbo Mode active (picom disabled)."
     exit 0
 fi
 
 command -v picom >/dev/null 2>&1 || exit 0
-pkill -x picom 2>/dev/null || true
+# Avoid racing with another running compositor instance
+if pgrep -x picom >/dev/null 2>&1; then
+    exit 0
+fi
 
 EXTRA_ARGS=()
 if [ -f "$CONF_FILE" ]; then
     EXTRA_ARGS+=(--config "$CONF_FILE")
 fi
 
-# Try GLX first (smooth on Intel HD 3000), fall back to xrender if GLX fails
-if picom "${EXTRA_ARGS[@]}" --backend glx --daemon 2>/dev/null; then
-    exit 0
-fi
-
-echo "[neon-picom-start] GLX failed, falling back to xrender..."
+# Use lightweight xrender by default (cool thermals on 2011 MacBook Pro Intel HD 3000
+# and never hides panel-1 / burns CPU on software llvmpipe GPUs like GLX does).
 exec picom "${EXTRA_ARGS[@]}" --backend xrender --daemon

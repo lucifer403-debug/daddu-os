@@ -13,7 +13,10 @@ for f in \
     "${REPO_ROOT}"/live-build/config/includes.chroot/usr/local/bin/neon-picom-start \
     "${REPO_ROOT}"/live-build/config/includes.chroot/usr/local/bin/neon-panel-status \
     "${REPO_ROOT}"/live-build/config/includes.chroot/usr/local/bin/daddu-quickshare-toggle \
-    "${REPO_ROOT}"/live-build/config/includes.chroot/usr/share/calamares/helpers/calamares-bootloader-config
+    "${REPO_ROOT}"/live-build/config/includes.chroot/usr/local/bin/daddu-apply-wallpaper \
+    "${REPO_ROOT}"/live-build/config/includes.chroot/usr/share/calamares/helpers/calamares-bootloader-config \
+    "${REPO_ROOT}"/live-build/config/includes.chroot/usr/share/calamares/helpers/calamares-sources-media \
+    "${REPO_ROOT}"/live-build/config/includes.chroot/usr/share/calamares/helpers/calamares-sources-final
 do
     bash -n "$f"
     echo "  OK: ${f#${REPO_ROOT}/}"
@@ -40,7 +43,10 @@ for exe in \
     "${REPO_ROOT}/live-build/config/includes.chroot/usr/local/bin/neon-panel-status" \
     "${REPO_ROOT}/live-build/config/includes.chroot/usr/local/bin/daddu-eclipse-greeter" \
     "${REPO_ROOT}/live-build/config/includes.chroot/usr/local/bin/daddu-quickshare-toggle" \
+    "${REPO_ROOT}/live-build/config/includes.chroot/usr/local/bin/daddu-apply-wallpaper" \
     "${REPO_ROOT}/live-build/config/includes.chroot/usr/share/calamares/helpers/calamares-bootloader-config" \
+    "${REPO_ROOT}/live-build/config/includes.chroot/usr/share/calamares/helpers/calamares-sources-media" \
+    "${REPO_ROOT}/live-build/config/includes.chroot/usr/share/calamares/helpers/calamares-sources-final" \
     "${REPO_ROOT}"/live-build/config/hooks/live/*.hook.chroot \
     "${REPO_ROOT}"/live-build/config/hooks/normal/*.hook.binary
 do

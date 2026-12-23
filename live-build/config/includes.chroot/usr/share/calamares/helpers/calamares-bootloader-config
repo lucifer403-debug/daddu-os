@@ -88,4 +88,6 @@ EOF
     chmod 0755 "$CHROOT/usr/sbin/update-grub"
 fi
 
+# CRITICAL: create /boot/grub before grub-mkconfig runs (skipped apt-get means it may not exist yet)
+mkdir -p "$CHROOT/boot/grub"
 chroot "$CHROOT" /usr/sbin/update-grub

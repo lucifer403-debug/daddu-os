@@ -1,0 +1,38 @@
+#!/bin/sh
+set -eu
+
+# Daddu OS final post-install cleanup:
+# 1. Preserve Kali Rolling apt sources (never overwrite with Debian trixie!)
+# 2. Remove live-only installer shortcuts from the installed system
+# 3. Remove any live-config LightDM autologin so the installed OS shows the Eclipse login screen
+
+CHROOT="$(mount | awk '/\/proc / && /calamares/ {sub(/\/proc$/, "", $3); print $3; exit}')"
+if [ -z "$CHROOT" ] || [ ! -d "$CHROOT" ]; then
+    echo "Error: could not determine Calamares target chroot." >&2
+    exit 1
+fi
+
+mkdir -p "$CHROOT/etc/apt"
+cat > "$CHROOT/etc/apt/sources.list" <<'EOF'
+# Daddu OS (Kali Rolling)
+deb http://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware
+deb-src http://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware
+EOF
+
+# Remove live-only installer icons from installed users & skel
+rm -f "$CHROOT"/home/*/Desktop/install-daddu-os.desktop \
+      "$CHROOT"/home/*/Desktop/calamares-install-debian.desktop \
+      "$CHROOT/etc/skel/Desktop/install-daddu-os.desktop" \
+      "$CHROOT/etc/xdg/autostart/calamares-desktop-icon.desktop" \
+      "$CHROOT/usr/share/applications/install-daddu-os.desktop" \
+      "$CHROOT/usr/share/applications/calamares-install-debian.desktop" 2>/dev/null || true
+
+# Ensure LightDM boots cleanly to Daddu OS Eclipse greeter (no live autologin leftovers)
+rm -f "$CHROOT"/etc/lightdm/lightdm.conf.d/*live*.conf \
+      "$CHROOT"/etc/lightdm/lightdm.conf.d/*autologin*.conf 2>/dev/null || true
+if [ -f "$CHROOT/etc/lightdm/lightdm.conf" ]; then
+    sed -i 's|^autologin-user=.*|#autologin-user=|' "$CHROOT/etc/lightdm/lightdm.conf" || true
+    sed -i 's|^autologin-user-timeout=.*|#autologin-user-timeout=|' "$CHROOT/etc/lightdm/lightdm.conf" || true
+fi
+
+exit 0

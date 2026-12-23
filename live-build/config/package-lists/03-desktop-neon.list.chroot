@@ -1,4 +1,4 @@
-# Modernized Eclipse + Cyber-Neon + macOS-Inspired XFCE Desktop
+# Modernized Eclipse + Clean macOS/Ubuntu-Style XFCE Desktop (low RAM/power)
 xorg
 xinit
 xfce4
@@ -16,7 +16,9 @@ python3-cairo
 xfce4-docklike-plugin
 picom
 rofi
+orchis-gtk-theme
 papirus-icon-theme
+bibata-cursor-theme
 fonts-jetbrains-mono
 fonts-inter
 fonts-montserrat

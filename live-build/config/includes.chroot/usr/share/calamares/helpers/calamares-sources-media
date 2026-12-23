@@ -1,0 +1,4 @@
+#!/bin/sh
+# Daddu OS offline-safe Calamares sources-media stub
+# (Debian's default tries to mount nonexistent dists/trixie and fails offline.)
+exit 0

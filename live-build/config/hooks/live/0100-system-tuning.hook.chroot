@@ -50,4 +50,12 @@ cat > /etc/NetworkManager/conf.d/10-neon-wifi.conf <<'EOF'
 wifi.scan-rand-mac-address=yes
 EOF
 
+# Replace Kali default desktop wallpaper fallback with Daddu OS Eclipse
+if [ -f /usr/share/backgrounds/neon-os/eclipse.png ]; then
+    ln -sf /usr/share/backgrounds/neon-os/eclipse.png /etc/alternatives/desktop-background || true
+    if [ -d /usr/share/backgrounds/kali-16x9 ]; then
+        ln -sf /usr/share/backgrounds/neon-os/eclipse.png /usr/share/backgrounds/kali-16x9/default || true
+    fi
+fi
+
 echo "[NeonOS] System tuning complete."

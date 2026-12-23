@@ -2,45 +2,34 @@ add_newline = false
 command_timeout = 1000
 
 format = """
-[╭─](bold #00F0FF)$username$hostname$directory$git_branch$git_status$python$cmd_duration
-[╰─](bold #00F0FF)$character"""
-
-[username]
-show_always = true
-style_user = "bold #BD00FF"
-style_root = "bold #FF3366"
-format = "[$user]($style)"
-
-[hostname]
-ssh_only = false
-style = "bold #00F0FF"
-format = "[@](fg:#5C6773)[$hostname]($style) "
+$directory$git_branch$git_status$python$cmd_duration
+$character"""
 
 [directory]
-style = "bold #E6EDF3"
+style = "bold #EAE7DF"
 truncation_length = 4
 truncate_to_repo = true
 format = "[$path]($style) "
 
 [git_branch]
-symbol = " "
-style = "bold #00FF88"
+symbol = "git:"
+style = "#6EA885"
 format = "[$symbol$branch]($style) "
 
 [git_status]
-style = "#FF3366"
+style = "#D48A3B"
 format = "[$all_status$ahead_behind]($style) "
 
 [python]
-symbol = "py "
-style = "#4DA3FF"
+symbol = "py:"
+style = "#88B2CE"
 format = "[$symbol($virtualenv)]($style) "
 
 [cmd_duration]
 min_time = 2000
-style = "#FFB800"
-format = "[⏱ $duration]($style) "
+style = "#C8A15A"
+format = "[$duration]($style) "
 
 [character]
-success_symbol = "[❯](bold #00F0FF)"
-error_symbol = "[❯](bold #FF3366)"
+success_symbol = "[❯](bold #C8A15A)"
+error_symbol = "[❯](bold #C96A5B)"

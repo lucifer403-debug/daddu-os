@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+
+# One-time first-login helper: apply Daddu OS Eclipse wallpaper to every connected monitor
+# so unknown displays (Virtual-1, HDMI-1, LVDS-1, eDP-1, etc.) never fall back to Kali's blue dragon.
+STAMP="${XDG_CONFIG_HOME:-$HOME/.config}/.daddu-wallpaper-set"
+WALLPAPER="/usr/share/backgrounds/neon-os/eclipse.png"
+
+[ -f "$STAMP" ] && exit 0
+[ -f "$WALLPAPER" ] || exit 0
+command -v xfconf-query >/dev/null 2>&1 || exit 0
+
+sleep 1.5
+
+for prop in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E '/backdrop/screen0/.*/(last-image|image-path|last-single-image)$' || true); do
+    xfconf-query -c xfce4-desktop -p "$prop" -n -t string -s "$WALLPAPER" 2>/dev/null || true
+done
+
+if command -v xrandr >/dev/null 2>&1; then
+    for out in $(xrandr --query 2>/dev/null | awk '/ connected/{print $1}'); do
+        for ws in workspace0 workspace1 workspace2 workspace3; do
+            xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitor${out}/${ws}/last-image" -n -t string -s "$WALLPAPER" 2>/dev/null || true
+            xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitor${out}/${ws}/image-style" -n -t int -s 5 2>/dev/null || true
+        done
+    done
+fi
+
+mkdir -p "$(dirname "$STAMP")"
+touch "$STAMP"

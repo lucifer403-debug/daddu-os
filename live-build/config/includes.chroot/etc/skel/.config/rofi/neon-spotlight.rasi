@@ -1,32 +1,32 @@
-/* NeonOS Spotlight — Rofi macOS + Cyber Neon theme */
+/* Daddu OS Spotlight — Minimal Matte Obsidian & Muted Gold */
 
 configuration {
     modi: "drun,run,window";
     show-icons: true;
     icon-theme: "Papirus-Dark";
-    display-drun: "⌕";
-    display-run: "❯";
-    display-window: "⊞";
+    display-drun: "Search";
+    display-run: "Run";
+    display-window: "Windows";
     drun-display-format: "{name}";
-    font: "JetBrains Mono 11";
+    font: "Inter 11";
 }
 
 * {
-    bg: rgba(11, 14, 20, 0.90);
-    bg-alt: rgba(22, 28, 40, 0.85);
-    fg: #E6EDF3;
-    fg-muted: #8B949E;
-    accent: #00F0FF;
-    accent-alt: #BD00FF;
+    bg: rgba(20, 23, 22, 0.94);
+    bg-alt: rgba(30, 34, 32, 0.90);
+    fg: #EAE7DF;
+    fg-muted: #9EA39F;
+    accent: #C8A15A;
+    border-subtle: rgba(200, 161, 90, 0.32);
     background-color: transparent;
     text-color: @fg;
 }
 
 window {
-    width: 580px;
-    border: 2px;
-    border-color: @accent;
-    border-radius: 16px;
+    width: 560px;
+    border: 1px;
+    border-color: @border-subtle;
+    border-radius: 14px;
     background-color: @bg;
     padding: 14px;
     location: center;
@@ -34,7 +34,7 @@ window {
 }
 
 mainbox {
-    spacing: 12px;
+    spacing: 10px;
     children: [ inputbar, listview ];
 }
 
@@ -48,11 +48,11 @@ inputbar {
 
 prompt {
     text-color: @accent;
-    font: "JetBrains Mono Bold 13";
+    font: "Inter SemiBold 11";
 }
 
 entry {
-    placeholder: "Search apps, tools, or commands...";
+    placeholder: "Apps, tools, or commands...";
     placeholder-color: @fg-muted;
 }
 
@@ -61,12 +61,12 @@ listview {
     columns: 1;
     fixed-height: false;
     scrollbar: false;
-    spacing: 6px;
+    spacing: 4px;
 }
 
 element {
     padding: 8px 12px;
-    border-radius: 10px;
+    border-radius: 8px;
     spacing: 10px;
 }
 
@@ -76,14 +76,12 @@ element normal.normal {
 }
 
 element selected.normal {
-    background-color: rgba(0, 240, 255, 0.16);
-    border: 1px;
-    border-color: @accent;
+    background-color: rgba(200, 161, 90, 0.16);
     text-color: #FFFFFF;
 }
 
 element-icon {
-    size: 24px;
+    size: 22px;
 }
 
 element-text {

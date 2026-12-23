@@ -152,7 +152,7 @@ chmod 0755 "${BUILD_DIR}"/config/hooks/live/*.hook.chroot 2>/dev/null || true
 chmod 0755 "${BUILD_DIR}"/config/hooks/normal/*.hook.binary 2>/dev/null || true
 chmod 0755 "${BUILD_DIR}"/config/includes.chroot/usr/local/bin/neon-* 2>/dev/null || true
 chmod 0755 "${BUILD_DIR}"/config/includes.chroot/usr/local/bin/daddu-* 2>/dev/null || true
-chmod 0755 "${BUILD_DIR}"/config/includes.chroot/usr/share/calamares/helpers/calamares-bootloader-config 2>/dev/null || true
+chmod 0755 "${BUILD_DIR}"/config/includes.chroot/usr/share/calamares/helpers/* 2>/dev/null || true
 chmod 0755 "${BUILD_DIR}"/config/includes.chroot/etc/skel/Desktop/*.desktop 2>/dev/null || true
 
 # Embed Kali archive keyring for chroot & binary stages

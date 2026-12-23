@@ -1,0 +1,39 @@
+---
+componentName:   debian
+welcomeStyleCalamares: true
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 800px,580px
+windowPlacement: center
+
+strings:
+    productName:         Daddu OS
+    shortProductName:    Daddu OS
+    version:             1.0
+    shortVersion:        1.0
+    versionedName:       Daddu OS 1.0
+    shortVersionedName:  Daddu OS 1.0
+    bootloaderEntryName: Daddu OS
+    productUrl:          https://github.com/lucifer403-debug/daddu-os
+    supportUrl:          https://github.com/lucifer403-debug/daddu-os
+    knownIssuesUrl:      https://github.com/lucifer403-debug/daddu-os
+    releaseNotesUrl:     https://github.com/lucifer403-debug/daddu-os
+    donateUrl:           https://github.com/lucifer403-debug/daddu-os
+
+sidebar: widget
+navigation: widget
+
+images:
+    productLogo:         "debian-logo.png"
+    productIcon:         "debian-logo.png"
+    productWelcome:      "welcome.png"
+
+slideshow:               "show.qml"
+
+style:
+   SidebarBackground:    "#0E1110"
+   SidebarText:          "#EAE7DF"
+   SidebarTextCurrent:   "#C8A15A"
+   SidebarBackgroundCurrent: "#1A201D"
+
+slideshowAPI: 2

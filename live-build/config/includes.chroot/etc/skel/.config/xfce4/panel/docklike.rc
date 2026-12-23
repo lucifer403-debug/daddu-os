@@ -1,0 +1,16 @@
+[user]
+pinned=/usr/share/applications/Alacritty.desktop;/usr/share/applications/firefox-esr.desktop;/usr/share/applications/thunar.desktop;/usr/share/applications/neon-studio.desktop;/usr/share/applications/daddu-quickshare.desktop;/usr/share/applications/gparted.desktop;
+showList=false
+indicatorStyle=0
+inactiveIndicatorStyle=0
+indicatorColor=rgb(200,161,90)
+inactiveColor=rgb(110,104,92)
+indicatorOrientation=0
+noWindowsList=false
+onlyCurrentWorkspace=false
+onlyCurrentMonitor=false
+middleButtonBehavior=0
+dockSize=46
+forceIconSize=true
+iconSize=32
+keyComboActive=false
