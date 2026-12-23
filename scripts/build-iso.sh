@@ -45,6 +45,7 @@ REQUIRED_DEPS=(
     syslinux-common
     grub-efi-amd64-bin
     grub-pc-bin
+    grub2-common
     mtools
     dosfstools
     ca-certificates
@@ -151,6 +152,7 @@ chmod 0755 "${BUILD_DIR}"/config/hooks/live/*.hook.chroot 2>/dev/null || true
 chmod 0755 "${BUILD_DIR}"/config/hooks/normal/*.hook.binary 2>/dev/null || true
 chmod 0755 "${BUILD_DIR}"/config/includes.chroot/usr/local/bin/neon-* 2>/dev/null || true
 chmod 0755 "${BUILD_DIR}"/config/includes.chroot/usr/local/bin/daddu-* 2>/dev/null || true
+chmod 0755 "${BUILD_DIR}"/config/includes.chroot/usr/share/calamares/helpers/calamares-bootloader-config 2>/dev/null || true
 chmod 0755 "${BUILD_DIR}"/config/includes.chroot/etc/skel/Desktop/*.desktop 2>/dev/null || true
 
 # Embed Kali archive keyring for chroot & binary stages
@@ -187,17 +189,94 @@ lb config \
     --debootstrap-options "--keyring=${KEYRING} --include=ca-certificates,gnupg" \
     --bootappend-live "boot=live components quiet splash hostname=${LIVE_HOSTNAME} username=${LIVE_USER}"
 
-echo "[Daddu OS] Starting lb build (this can take 20-45 minutes depending on internet speed & CPU)..."
-lb build 2>&1 | tee "${BUILD_DIR}/build.log"
+echo "[Daddu OS] Running lb bootstrap & lb chroot (direct mksquashfs + grub-mkrescue avoids 10GB duplicate copy)..."
+{
+    lb bootstrap
+    lb chroot
+} 2>&1 | tee "${BUILD_DIR}/build.log"
 
-BUILT_ISO="$(ls -1 "${BUILD_DIR}"/*.hybrid.iso "${BUILD_DIR}"/*.iso 2>/dev/null | head -n1 || true)"
-if [ -z "$BUILT_ISO" ] || [ ! -f "$BUILT_ISO" ]; then
-    echo "Error: lb build finished without producing an ISO file. Check ${DIST_DIR}/build.log" >&2
-    exit 1
+CHROOT="${BUILD_DIR}/chroot"
+ISO_ROOT="${BUILD_DIR}/iso-root"
+
+# Guarantee live-build build-time diversions are cleanly restored (no fake /bin/true start-stop-daemon or hostname!)
+echo "[Daddu OS] Verifying chroot diversions and core config..."
+mkdir -p "$CHROOT/proc" "$CHROOT/sys" "$CHROOT/dev"
+mount -t proc proc "$CHROOT/proc" 2>/dev/null || true
+mount -t sysfs sysfs "$CHROOT/sys" 2>/dev/null || true
+mount --bind /dev "$CHROOT/dev" 2>/dev/null || true
+
+cleanup_chroot_mounts() {
+    umount "$CHROOT/dev" 2>/dev/null || true
+    umount "$CHROOT/sys" 2>/dev/null || true
+    umount "$CHROOT/proc" 2>/dev/null || true
+}
+trap 'cleanup_chroot_mounts; save_log' EXIT
+
+for div_path in /usr/sbin/start-stop-daemon /sbin/start-stop-daemon /usr/bin/hostname /bin/hostname /usr/sbin/flash-kernel; do
+    if chroot "$CHROOT" dpkg-divert --list "$div_path" 2>/dev/null | grep -q "local diversion"; then
+        echo "  Restoring diverted binary: $div_path"
+        rm -f "${CHROOT}${div_path}"
+        chroot "$CHROOT" dpkg-divert --local --rename --remove "$div_path" || true
+    fi
+done
+
+# Ensure real /etc/hostname and /etc/hosts exist
+echo "${LIVE_HOSTNAME}" > "${CHROOT}/etc/hostname"
+if [ ! -s "${CHROOT}/etc/hosts" ]; then
+    cat > "${CHROOT}/etc/hosts" <<EOF
+127.0.0.1	localhost
+127.0.1.1	${LIVE_HOSTNAME}
+
+::1     localhost ip6-localhost ip6-loopback
+ff02::1 ip6-allnodes
+ff02::2 ip6-allrouters
+EOF
 fi
+rm -f "${CHROOT}/usr/sbin/policy-rc.d" "${CHROOT}/etc/resolv.conf" "${CHROOT}/etc/apt/trusted.gpg.d/kali.key.chroot.gpg" 2>/dev/null || true
+rm -rf "${CHROOT}/var/lib/apt/lists/"* "${CHROOT}/var/cache/apt/archives/"*.deb "${CHROOT}/tmp/"* 2>/dev/null || true
+cleanup_chroot_mounts
+trap save_log EXIT
 
+echo "[Daddu OS] Staging kernel, initrd, GRUB menu, and standalone BOOTX64.EFI..."
+rm -rf "$ISO_ROOT"
+mkdir -p "$ISO_ROOT/live" "$ISO_ROOT/boot/grub" "$ISO_ROOT/EFI/BOOT"
+
+VMLINUZ="$(ls -1t "${CHROOT}/boot"/vmlinuz-* | head -n1)"
+INITRD="$(ls -1t "${CHROOT}/boot"/initrd.img-* | head -n1)"
+cp -f "$VMLINUZ" "$ISO_ROOT/live/vmlinuz"
+cp -f "$INITRD" "$ISO_ROOT/live/initrd.img"
+cp -f "${BUILD_DIR}/config/includes.binary/boot/grub/grub.cfg" "$ISO_ROOT/boot/grub/grub.cfg"
+
+# Standalone UEFI bootloader that works on FAT32 USB sticks AND hybrid ISO (including 2011 MacBook Pro EFI)
+EFI_GRUB_CFG="$(mktemp)"
+cat > "$EFI_GRUB_CFG" <<'EOF'
+search --no-floppy --file --set=root /live/vmlinuz
+set prefix=($root)/boot/grub
+configfile ($root)/boot/grub/grub.cfg
+EOF
+grub-mkstandalone \
+    --format=x86_64-efi \
+    --output="$ISO_ROOT/EFI/BOOT/BOOTX64.EFI" \
+    --locales="" \
+    --fonts="" \
+    --modules="part_gpt part_msdos fat exfat iso9660 ext2 search search_fs_file normal configfile linux initrd all_video gfxterm font ls" \
+    "boot/grub/grub.cfg=${EFI_GRUB_CFG}"
+rm -f "$EFI_GRUB_CFG"
+cp -f "$ISO_ROOT/EFI/BOOT/BOOTX64.EFI" "${DIST_DIR}/BOOTX64.EFI"
+
+echo "[Daddu OS] Compressing root filesystem with SquashFS (${SQUASHFS_COMP} level 15)..."
+mksquashfs "$CHROOT" "$ISO_ROOT/live/filesystem.squashfs" \
+    -comp "${SQUASHFS_COMP}" -Xcompression-level 15 \
+    -noappend -no-recovery \
+    -e boot/vmlinuz-* boot/initrd.img-* proc/* sys/* dev/* tmp/* run/* mnt/* media/* var/tmp/*
+
+echo "[Daddu OS] Building hybrid UEFI + BIOS bootable ISO with grub-mkrescue..."
 OUT_ISO="${DIST_DIR}/${ISO_FILENAME}"
-cp -f "$BUILT_ISO" "$OUT_ISO"
+grub-mkrescue \
+    -o "$OUT_ISO" \
+    --volid "${ISO_VOLUME:-DADDU_OS}" \
+    "$ISO_ROOT"
+
 (cd "$DIST_DIR" && sha256sum "${ISO_FILENAME}" > "${ISO_FILENAME}.sha256")
 save_log
 

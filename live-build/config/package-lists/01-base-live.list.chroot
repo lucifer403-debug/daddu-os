@@ -40,6 +40,13 @@ parted
 gdisk
 efibootmgr
 hfsprogs
+# Offline GRUB + LUKS support for Calamares installs (coexisting bin packages)
+grub-efi-amd64-bin
+grub-pc-bin
+os-prober
+cryptsetup
+cryptsetup-initramfs
+keyutils
 # GUI OS Installer
 calamares
 calamares-settings-debian

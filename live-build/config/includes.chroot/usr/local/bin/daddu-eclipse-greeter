@@ -679,18 +679,27 @@ def run_greeter(preview: bool = False, wallpaper_path: str = DEFAULT_WALLPAPER, 
         assert greeter_backend is not None
         if greeter_backend.get_in_authentication():
             greeter_backend.cancel_authentication()
-        greeter_backend.authenticate(state.username)
-        # Wait for show-prompt callback to respond with the typed password
+        # Store secret BEFORE authenticate() so synchronous show-prompt signals never drop it
         pending_secret["value"] = password
+        greeter_backend.authenticate(state.username)
 
     pending_secret: dict[str, str | None] = {"value": None}
 
     if greeter_backend is not None:
-        def on_show_prompt(_g: Any, _text: str, prompt_type: Any) -> None:
+        def on_show_prompt(_g: Any, text: str, prompt_type: Any) -> None:
             secret = pending_secret.get("value")
             if secret is not None:
                 pending_secret["value"] = None
                 greeter_backend.respond(secret)
+            else:
+                # Subsequent / multi-factor prompt: re-enable input cleanly instead of hanging
+                state.auth_state = "idle"
+                error_lbl.set_text(text.strip() or "Please enter your password.")
+                pw_entry.set_text("")
+                pw_entry.set_sensitive(True)
+                submit_btn.set_sensitive(True)
+                pw_entry.grab_focus()
+                submit_area.queue_draw()
 
         def on_show_message(_g: Any, text: str, _msg_type: Any) -> None:
             error_lbl.set_text(text)

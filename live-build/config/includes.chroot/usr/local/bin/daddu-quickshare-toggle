@@ -18,6 +18,8 @@ if BIN="$(find_bin)"; then
     else
         nohup "$BIN" >/dev/null 2>&1 &
     fi
+elif [ -x /opt/localsend_app/localsend_app ]; then
+    nohup /opt/localsend_app/localsend_app >/dev/null 2>&1 &
 elif command -v localsend >/dev/null 2>&1; then
     nohup localsend >/dev/null 2>&1 &
 elif command -v localsend_app >/dev/null 2>&1; then

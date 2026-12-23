@@ -1,0 +1,91 @@
+#!/bin/bash
+set -euo pipefail
+
+# Daddu OS offline-safe Calamares bootloader helper
+# Skips apt-get when GRUB modules / cryptsetup are already installed inside the target chroot,
+# enables os-prober, and preserves MacBook Pro 2011 Safe Graphics flags on installed systems.
+
+CHROOT="$(mount | awk '/\/proc / && /calamares/ {sub(/\/proc$/, "", $3); print $3; exit}')"
+if [ -z "$CHROOT" ] || [ ! -d "$CHROOT" ]; then
+    echo "Error: could not determine Calamares target chroot." >&2
+    exit 1
+fi
+
+echo "Running Daddu OS bootloader-config on $CHROOT..."
+
+# LUKS utilities & safe initramfs permissions if root uses dm-crypt
+if mount | grep -q " on ${CHROOT} " && mount | grep " on ${CHROOT} " | awk '{print $1}' | grep -q "^/dev/mapper/luks"; then
+    mkdir -p "$CHROOT/etc/initramfs-tools/conf.d"
+    echo "UMASK=0077" > "$CHROOT/etc/initramfs-tools/conf.d/initramfs-permissions"
+    if [ ! -x "$CHROOT/sbin/cryptsetup" ] && [ ! -x "$CHROOT/usr/sbin/cryptsetup" ]; then
+        chroot "$CHROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get update -o Acquire::Retries=3 || true
+        chroot "$CHROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends cryptsetup-initramfs cryptsetup keyutils
+    else
+        echo " * cryptsetup already installed offline — skipping apt-get."
+    fi
+fi
+
+# GRUB target packages (skip apt-get when pre-installed inside squashfs!)
+if [ -d /sys/firmware/efi/efivars ]; then
+    echo " * Configuring GRUB for UEFI (x86_64-efi)..."
+    if [ -f "$CHROOT/usr/lib/grub/x86_64-efi/modinfo.sh" ] && [ -x "$CHROOT/usr/sbin/grub-install" ]; then
+        echo " * grub-efi-amd64-bin already installed offline — skipping apt-get."
+    else
+        chroot "$CHROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get update -o Acquire::Retries=3 || true
+        chroot "$CHROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends grub-efi-amd64-bin grub2-common efibootmgr
+    fi
+else
+    echo " * Configuring GRUB for BIOS (i386-pc)..."
+    if [ -f "$CHROOT/usr/lib/grub/i386-pc/modinfo.sh" ] && [ -x "$CHROOT/usr/sbin/grub-install" ]; then
+        echo " * grub-pc-bin already installed offline — skipping apt-get."
+    else
+        chroot "$CHROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get update -o Acquire::Retries=3 || true
+        chroot "$CHROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends grub-pc-bin grub2-common
+    fi
+fi
+
+# Ensure /etc/default/grub exists with clean Daddu OS defaults
+mkdir -p "$CHROOT/etc/default"
+if [ ! -f "$CHROOT/etc/default/grub" ]; then
+    cat > "$CHROOT/etc/default/grub" <<'EOF'
+GRUB_DEFAULT=0
+GRUB_TIMEOUT=5
+GRUB_DISTRIBUTOR="Daddu OS"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
+GRUB_CMDLINE_LINUX=""
+GRUB_DISABLE_OS_PROBER=false
+EOF
+else
+    sed -i 's|^GRUB_DISTRIBUTOR=.*|GRUB_DISTRIBUTOR="Daddu OS"|' "$CHROOT/etc/default/grub" || true
+    if grep -q '^#GRUB_DISABLE_OS_PROBER=false' "$CHROOT/etc/default/grub"; then
+        sed -i 's|#GRUB_DISABLE_OS_PROBER=false|# OS_PROBER re-enabled by Daddu OS Calamares:\nGRUB_DISABLE_OS_PROBER=false|g' "$CHROOT/etc/default/grub"
+    elif ! grep -q '^GRUB_DISABLE_OS_PROBER=' "$CHROOT/etc/default/grub"; then
+        echo 'GRUB_DISABLE_OS_PROBER=false' >> "$CHROOT/etc/default/grub"
+    fi
+fi
+
+# Propagate MacBook Pro 2011 Safe Graphics flags if live session booted with them
+LIVE_CMDLINE="$(cat /proc/cmdline 2>/dev/null || true)"
+if echo "$LIVE_CMDLINE" | grep -qw "radeon.modeset=0"; then
+    if ! grep -q "radeon.modeset=0" "$CHROOT/etc/default/grub"; then
+        echo " * Propagating MacBook Pro 2011 Safe Graphics flags (radeon.modeset=0 i915.lvds_channel_mode=2)..."
+        sed -i 's|^GRUB_CMDLINE_LINUX_DEFAULT="\([^"]*\)"|GRUB_CMDLINE_LINUX_DEFAULT="\1 radeon.modeset=0 i915.lvds_channel_mode=2"|' "$CHROOT/etc/default/grub"
+    fi
+elif echo "$LIVE_CMDLINE" | grep -qw "nomodeset"; then
+    if ! grep -q "nomodeset" "$CHROOT/etc/default/grub"; then
+        echo " * Propagating nomodeset flag..."
+        sed -i 's|^GRUB_CMDLINE_LINUX_DEFAULT="\([^"]*\)"|GRUB_CMDLINE_LINUX_DEFAULT="\1 nomodeset"|' "$CHROOT/etc/default/grub"
+    fi
+fi
+
+# Ensure /usr/sbin/update-grub exists (grub2-common alone may omit Debian's wrapper)
+if [ ! -x "$CHROOT/usr/sbin/update-grub" ]; then
+    cat > "$CHROOT/usr/sbin/update-grub" <<'EOF'
+#!/bin/sh
+set -e
+exec grub-mkconfig -o /boot/grub/grub.cfg "$@"
+EOF
+    chmod 0755 "$CHROOT/usr/sbin/update-grub"
+fi
+
+chroot "$CHROOT" /usr/sbin/update-grub

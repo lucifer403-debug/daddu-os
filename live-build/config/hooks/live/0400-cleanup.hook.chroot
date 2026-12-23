@@ -1,11 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "[NeonOS] Cleaning package caches to keep ISO lean..."
+echo "[Daddu OS] Cleaning package caches to keep ISO lean..."
 
 apt-get autoremove -y --purge 2>/dev/null || true
 apt-get clean 2>/dev/null || true
 rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* 2>/dev/null || true
 rm -rf /var/cache/apt/archives/*.deb /var/cache/apt/archives/partial/* 2>/dev/null || true
 
-echo "[NeonOS] Cleanup complete."
+echo "[Daddu OS] Cleanup complete."

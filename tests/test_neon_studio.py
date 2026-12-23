@@ -196,6 +196,25 @@ class TestXfceXmlAndAssets(unittest.TestCase):
         self.assertTrue((CHROOT / "etc/skel/Desktop/install-daddu-os.desktop").is_file())
         self.assertTrue((CHROOT / "usr/share/xgreeters/daddu-eclipse.desktop").is_file())
         self.assertTrue((CHROOT / "etc/lightdm/lightdm.conf.d/50-daddu-eclipse.conf").is_file())
+        self.assertTrue((CHROOT / "etc/skel/.config/xfce4/panel/docklike-10.rc").is_file())
+        self.assertTrue((CHROOT / "usr/share/calamares/helpers/calamares-bootloader-config").is_file())
+
+    def test_audit_regressions_fixed(self) -> None:
+        greeter_src = ECLIPSE_GREETER_PATH.read_text(encoding="utf-8")
+        self.assertLess(
+            greeter_src.index('pending_secret["value"] = password'),
+            greeter_src.index("greeter_backend.authenticate("),
+            "pending_secret must be set before authenticate() to prevent PAM race",
+        )
+        toggle_src = (CHROOT / "usr/local/bin/daddu-quickshare-toggle").read_text(encoding="utf-8")
+        self.assertIn("/opt/localsend_app/localsend_app", toggle_src)
+        dock_rc = (CHROOT / "etc/skel/.config/xfce4/panel/docklike-10.rc").read_text(encoding="utf-8")
+        self.assertIn("firefox-esr.desktop", dock_rc)
+        self.assertIn("install-daddu-os.desktop", dock_rc)
+        self.assertIn("gparted.desktop", dock_rc)
+        bl_src = (CHROOT / "usr/share/calamares/helpers/calamares-bootloader-config").read_text(encoding="utf-8")
+        self.assertIn("grub-efi-amd64-bin", bl_src)
+        self.assertIn("radeon.modeset=0", bl_src)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,16 @@
+[user]
+pinned=Alacritty.desktop;firefox-esr.desktop;thunar.desktop;neon-studio.desktop;daddu-quickshare.desktop;install-daddu-os.desktop;gparted.desktop;
+showList=false
+indicatorStyle=0
+inactiveIndicatorStyle=0
+indicatorColor=rgb(200,161,90)
+inactiveColor=rgb(110,90,54)
+indicatorOrientation=0
+noWindowsList=false
+onlyCurrentWorkspace=false
+onlyCurrentMonitor=false
+middleButtonBehavior=0
+dockSize=46
+forceIconSize=true
+iconSize=34
+keyComboActive=false
