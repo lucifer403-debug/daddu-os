@@ -86,6 +86,39 @@ if [ -f /usr/share/debootstrap/scripts/debian-common ] && grep -q '^[[:space:]]*
     fi
 fi
 
+# Rosetta 2 compatibility: ensure /proc is mounted before live-build's Chroot() helper calls chroot
+if [ -f /usr/share/live/build/functions/chroot.sh ] && ! grep -q '_AUTO_PROC' /usr/share/live/build/functions/chroot.sh; then
+    echo "[Daddu OS] Patching live-build Chroot() helper for chroot /proc (Rosetta 2 compatibility)..."
+    python3 - <<'PY'
+from pathlib import Path
+p = Path("/usr/share/live/build/functions/chroot.sh")
+text = p.read_text(encoding="utf-8")
+old = '\t${_LINUX32} chroot "${CHROOT}"'
+if old not in text:
+    raise SystemExit("Expected chroot invocation not found in chroot.sh")
+new = (
+    '\tlocal _AUTO_PROC=0\n'
+    '\tif [ ! -e "${CHROOT}/proc/self/exe" ]; then\n'
+    '\t\tmkdir -p "${CHROOT}/proc"\n'
+    '\t\tmount -t proc proc "${CHROOT}/proc" && _AUTO_PROC=1 || true\n'
+    '\tfi\n'
+    '\tlocal _RET=0\n'
+    '\t${_LINUX32} chroot "${CHROOT}"'
+)
+text = text.replace(old, new, 1)
+text = text.replace(
+    "\n\treturn ${?}\n",
+    '\n\t_RET=${?}\n'
+    '\tif [ "${_AUTO_PROC}" -eq 1 ]; then\n'
+    '\t\tumount "${CHROOT}/proc" 2>/dev/null || true\n'
+    '\tfi\n'
+    '\treturn ${_RET}\n',
+    1,
+)
+p.write_text(text, encoding="utf-8")
+PY
+fi
+
 # Ensure Kali archive keyring exists locally
 KEYRING="/usr/share/keyrings/kali-archive-keyring.gpg"
 if [ ! -f "$KEYRING" ]; then
@@ -106,7 +139,7 @@ fi
 
 echo "[Daddu OS] Preparing clean live-build workspace at ${BUILD_DIR}..."
 if [ -d "${BUILD_DIR}/.build" ] || [ -f "${BUILD_DIR}/config/binary" ]; then
-    (cd "$BUILD_DIR" && lb clean --purge) || true
+    (cd "$BUILD_DIR" && lb clean) || true
 fi
 rm -rf "${BUILD_DIR}/config"
 mkdir -p "${BUILD_DIR}/config"
